@@ -128,7 +128,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate('/services')}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-[var(--brand-primary)] rounded-sm transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-6 py-3 min-h-[44px] text-sm font-semibold bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-[var(--brand-primary)] rounded-sm transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Explore Services
                   <ArrowRight className="w-4 h-4" />
@@ -136,7 +136,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={scrollToEnquiry}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold border border-white/40 hover:border-white text-white hover:bg-white/10 rounded-sm transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-6 py-3 min-h-[44px] text-sm font-semibold border border-white/40 hover:border-white text-white hover:bg-white/10 rounded-sm transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Get Free Consultation
                 </button>
