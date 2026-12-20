@@ -14,6 +14,15 @@ export const AUTHORIZED_ADMIN_EMAILS = [
   'admin@companydocx.com',
 ];
 
+export const ADMIN_USERNAME_ALIASES: Record<string, string> = {
+  companydocx: 'admin@companydocx.com',
+};
+
+export function resolveAdminLoginIdentifier(input: string): string {
+  const normalized = input.trim().toLowerCase();
+  return ADMIN_USERNAME_ALIASES[normalized] || normalized;
+}
+
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',

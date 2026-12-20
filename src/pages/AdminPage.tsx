@@ -4,12 +4,17 @@ import {
   Briefcase,
   Building2,
   CheckCircle2,
+  Eye,
+  EyeOff,
   FileText,
   Inbox,
   LayoutDashboard,
+  Loader2,
   LogOut,
+  Mail,
   Menu,
   Palette,
+  RefreshCw,
   ShieldCheck,
   Star,
   Tag,
@@ -63,13 +68,28 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
     user,
     isAdmin,
     authError,
+    authNotice,
+    clearAuthMessages,
     signInAdmin,
+    signInAdminWithCredentials,
+    registerAdminAccount,
+    sendAdminPasswordReset,
+    resendAdminVerification,
+    refreshAdminSession,
     signOutAdmin,
   } = useAppData();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const [authMode, setAuthMode] = useState<'signin' | 'setup'>('signin');
+  const [identifier, setIdentifier] = useState('Companydocx');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -90,6 +110,42 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
 
   // Unauthenticated or Unauthorized Admin Login Screen
   if (!user || !isAdmin) {
+    const needsVerification = Boolean(user && !user.emailVerified);
+    const displayError = localError || authError;
+
+    const handleCredentialSubmit = async (e: React.FormEvent) => {
+      e.preventDefault();
+      setLocalError(null);
+      clearAuthMessages();
+      if (authMode === 'setup') {
+        if (password.length < 8) {
+          setLocalError('Choose a password that is at least 8 characters long.');
+          return;
+        }
+        if (password !== confirmPassword) {
+          setLocalError('Passwords do not match.');
+          return;
+        }
+        setAuthBusy(true);
+        try {
+          await registerAdminAccount(identifier, password);
+          setPassword('');
+          setConfirmPassword('');
+        } finally {
+          setAuthBusy(false);
+        }
+        return;
+      }
+
+      setAuthBusy(true);
+      try {
+        await signInAdminWithCredentials(identifier, password);
+        setPassword('');
+      } finally {
+        setAuthBusy(false);
+      }
+    };
+
     return (
       <div className="min-h-screen bg-[#F4F6F9] flex flex-col">
         <div className="bg-[#061D38] text-white px-6 py-4 flex items-center justify-between border-b-[2px] border-[#C99A32]">
@@ -105,46 +161,264 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
         </div>
 
         <div className="flex-1 flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white border border-[#E2E6EC] p-8">
+          <div className="max-w-md w-full bg-white border border-[#E2E6EC] border-t-4 border-t-[#C99A32] p-7 sm:p-8 rounded-sm">
             <div className="w-11 h-11 rounded-sm bg-[#061D38] text-[#C99A32] flex items-center justify-center mb-5">
               <ShieldCheck className="w-6 h-6" strokeWidth={1.6} />
             </div>
-            <h1 className="font-display text-2xl font-semibold text-[#061D38] mb-2">
+            <h1 className="font-display text-2xl font-semibold text-[#061D38] mb-1.5">
               Administrator Sign In
             </h1>
-            <p className="text-sm text-slate-600 leading-relaxed mb-6">
-              This portal is restricted to authorized {settings.firmName} administrators to manage
-              services, price visibility, offers, required documents, customer enquiries, and site
-              customisation.
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-5">
+              Sign in with your {settings.firmName} username/email and password, or continue with
+              Google.
             </p>
 
-            {(authError || (user && !isAdmin)) && (
-              <div className="mb-5 p-3.5 text-xs text-red-800 bg-red-50 border border-red-200 leading-relaxed">
-                {authError ||
-                  `Signed in as ${user?.email}, which does not have administrator access. Please sign in with an authorized CompanyDocx account.`}
+            {displayError && (
+              <div
+                role="alert"
+                className="mb-4 p-3 text-xs text-red-800 bg-red-50 border border-red-200 leading-relaxed rounded-sm"
+              >
+                {displayError}
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => void signInAdmin()}
-              className="w-full py-3 px-4 text-sm font-semibold bg-[#061D38] text-white hover:bg-[#0A2B52] rounded-sm transition-colors cursor-pointer"
-            >
-              Sign In with Google
-            </button>
-
-            {user && !isAdmin && (
-              <button
-                type="button"
-                onClick={() => void signOutAdmin()}
-                className="w-full mt-3 py-2.5 px-4 text-xs font-semibold border border-[#E2E6EC] text-slate-700 hover:bg-[#F4F6F9] rounded-sm cursor-pointer"
+            {authNotice && (
+              <div
+                role="status"
+                className="mb-4 p-3 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 leading-relaxed rounded-sm"
               >
-                Sign Out Current Account
-              </button>
+                {authNotice}
+              </div>
             )}
 
-            <p className="text-[11px] text-slate-500 mt-6 leading-relaxed">
-              Protected by Google Authentication and Firebase Firestore security rules.
+            {user && !isAdmin && !needsVerification && (
+              <div className="mb-4 p-3 text-xs text-amber-900 bg-amber-50 border border-amber-200 leading-relaxed rounded-sm">
+                Signed in as <strong>{user.email}</strong>, which does not have administrator access.
+              </div>
+            )}
+
+            {needsVerification ? (
+              <div className="space-y-3">
+                <div className="p-3.5 text-xs text-[#061D38] bg-[#FAFBFD] border border-[#E2E6EC] rounded-sm space-y-1.5">
+                  <div className="font-semibold inline-flex items-center gap-1.5">
+                    <Mail className="w-4 h-4 text-[#C99A32]" />
+                    Email Verification Required
+                  </div>
+                  <p className="text-slate-600 leading-relaxed">
+                    Please click the verification link sent to <strong>{user?.email}</strong> to
+                    unlock full database access.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={async () => {
+                    setAuthBusy(true);
+                    try {
+                      await refreshAdminSession();
+                    } finally {
+                      setAuthBusy(false);
+                    }
+                  }}
+                  className="w-full py-2.5 px-4 text-xs font-semibold bg-[#061D38] text-white hover:bg-[#0A2B52] rounded-sm cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${authBusy ? 'animate-spin' : ''}`} />
+                  I&apos;ve Verified — Refresh
+                </button>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={async () => {
+                    setAuthBusy(true);
+                    try {
+                      await resendAdminVerification();
+                    } finally {
+                      setAuthBusy(false);
+                    }
+                  }}
+                  className="w-full py-2.5 px-4 text-xs font-semibold border border-[#E2E6EC] text-[#061D38] hover:bg-[#F4F6F9] rounded-sm cursor-pointer disabled:opacity-60"
+                >
+                  Resend Verification Email
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void signOutAdmin()}
+                  className="w-full py-2 text-xs font-medium text-slate-600 hover:text-[#061D38] cursor-pointer"
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <>
+                <form onSubmit={handleCredentialSubmit} className="space-y-3.5">
+                  <div>
+                    <label
+                      htmlFor="admin-login-id"
+                      className="block text-xs font-semibold text-[#061D38] mb-1"
+                    >
+                      Username or Email
+                    </label>
+                    <input
+                      id="admin-login-id"
+                      type="text"
+                      autoComplete="username"
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      placeholder="Companydocx or admin@companydocx.com"
+                      className="w-full px-3.5 py-2.5 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                      required
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Username <span className="font-mono font-semibold">Companydocx</span> maps to{' '}
+                      <span className="font-mono">admin@companydocx.com</span>
+                    </p>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="admin-login-password"
+                      className="block text-xs font-semibold text-[#061D38] mb-1"
+                    >
+                      {authMode === 'setup' ? 'Create Admin Password' : 'Password'}
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="admin-login-password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete={authMode === 'setup' ? 'new-password' : 'current-password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={
+                          authMode === 'setup'
+                            ? 'Choose a strong password (min 8 chars)'
+                            : 'Enter your password'
+                        }
+                        className="w-full px-3.5 py-2.5 pr-10 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute inset-y-0 right-0 px-3 text-slate-500 hover:text-[#061D38] cursor-pointer"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {authMode === 'setup' && (
+                    <div>
+                      <label
+                        htmlFor="admin-login-confirm"
+                        className="block text-xs font-semibold text-[#061D38] mb-1"
+                      >
+                        Confirm Password
+                      </label>
+                      <input
+                        id="admin-login-confirm"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Re-enter your password"
+                        className="w-full px-3.5 py-2.5 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                        required
+                      />
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authBusy}
+                    className="w-full py-2.5 px-4 text-sm font-semibold bg-[#061D38] text-white hover:bg-[#0A2B52] rounded-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                  >
+                    {authBusy && <Loader2 className="w-4 h-4 animate-spin text-[#C99A32]" />}
+                    {authMode === 'setup' ? 'Register & Send Verification Email' : 'Sign In'}
+                  </button>
+                </form>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocalError(null);
+                      clearAuthMessages();
+                      setPassword('');
+                      setConfirmPassword('');
+                      setAuthMode((m) => (m === 'signin' ? 'setup' : 'signin'));
+                    }}
+                    className="font-semibold text-[#061D38] hover:text-[#9F7821] cursor-pointer"
+                  >
+                    {authMode === 'signin'
+                      ? 'First time? Set password'
+                      : 'Back to Sign In'}
+                  </button>
+
+                  {authMode === 'signin' && (
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={async () => {
+                        setLocalError(null);
+                        setAuthBusy(true);
+                        try {
+                          await sendAdminPasswordReset(identifier);
+                        } finally {
+                          setAuthBusy(false);
+                        }
+                      }}
+                      className="text-slate-600 hover:text-[#061D38] cursor-pointer disabled:opacity-50"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+
+                <div className="my-5 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-[#E2E6EC]" />
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                    Or
+                  </span>
+                  <div className="h-px flex-1 bg-[#E2E6EC]" />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={async () => {
+                    setLocalError(null);
+                    setAuthBusy(true);
+                    try {
+                      await signInAdmin();
+                    } finally {
+                      setAuthBusy(false);
+                    }
+                  }}
+                  className="w-full py-2.5 px-4 text-xs font-semibold border border-[#061D38] text-[#061D38] hover:bg-[#F4F6F9] rounded-sm transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  Sign In with Google
+                </button>
+
+                {user && !isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => void signOutAdmin()}
+                    className="w-full mt-2.5 py-2 px-4 text-xs font-semibold border border-[#E2E6EC] text-slate-700 hover:bg-[#F4F6F9] rounded-sm cursor-pointer"
+                  >
+                    Sign Out Current Account
+                  </button>
+                )}
+              </>
+            )}
+
+            <p className="text-[11px] text-slate-500 mt-5 leading-relaxed">
+              Protected by Firebase Authentication and Firestore security rules. Passwords are never
+              stored inside the website code.
             </p>
           </div>
         </div>

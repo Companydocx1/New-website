@@ -13,7 +13,16 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  User,
+} from 'firebase/auth';
 import {
   ClientItem,
   EnquiryItem,
@@ -31,11 +40,13 @@ import { DEFAULT_REVIEWS } from '../data/defaultReviews';
 import { DEFAULT_SITE_SETTINGS } from '../data/defaultSettings';
 import {
   auth,
+  AUTHORIZED_ADMIN_EMAILS,
   db,
   googleProvider,
   handleFirestoreError,
   isBootstrappedAdminEmail,
   OperationType,
+  resolveAdminLoginIdentifier,
   testConnection,
 } from '../lib/firebase';
 import {
@@ -78,7 +89,14 @@ interface AppDataContextValue {
   user: User | null;
   isAdmin: boolean;
   authError: string | null;
+  authNotice: string | null;
+  clearAuthMessages: () => void;
   signInAdmin: () => Promise<void>;
+  signInAdminWithCredentials: (identifier: string, password: string) => Promise<void>;
+  registerAdminAccount: (identifier: string, password: string) => Promise<void>;
+  sendAdminPasswordReset: (identifier: string) => Promise<void>;
+  resendAdminVerification: () => Promise<void>;
+  refreshAdminSession: () => Promise<void>;
   signOutAdmin: () => Promise<void>;
   refreshPublicData: () => Promise<void>;
   loadAdminData: () => Promise<void>;
@@ -288,6 +306,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -568,34 +587,193 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [allReviews],
   );
 
+  const clearAuthMessages = useCallback(() => {
+    setAuthError(null);
+    setAuthNotice(null);
+  }, []);
+
+  const formatFirebaseAuthError = (err: unknown): string => {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err && typeof (err as { code: unknown }).code === 'string'
+        ? (err as { code: string }).code
+        : '';
+    switch (code) {
+      case 'auth/operation-not-allowed':
+        return 'Email/Password sign-in is not enabled yet in Firebase Console (Authentication → Sign-in method → Email/Password). You can use Sign In with Google right now.';
+      case 'auth/invalid-email':
+        return 'Please enter a valid admin email address or the username Companydocx.';
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+      case 'auth/user-not-found':
+        return 'Invalid email/username or password. If this is your first time using email login, click "First time? Set password".';
+      case 'auth/email-already-in-use':
+        return 'An account for this email already exists. Please sign in or use "Forgot password?" to reset it.';
+      case 'auth/weak-password':
+        return 'Please choose a stronger password (at least 8 characters with letters and numbers).';
+      case 'auth/too-many-requests':
+        return 'Too many failed attempts. Please wait a few minutes before trying again.';
+      default:
+        return err instanceof Error ? err.message : 'Sign-in failed. Please try again.';
+    }
+  };
+
+  const evaluateAdminStatus = useCallback(async (targetUser: User) => {
+    if (isBootstrappedAdminEmail(targetUser)) {
+      setIsAdmin(true);
+      return true;
+    }
+    if (targetUser.emailVerified) {
+      try {
+        const adminDoc = await getDoc(doc(db, 'admins', targetUser.uid));
+        const ok = adminDoc.exists();
+        setIsAdmin(ok);
+        return ok;
+      } catch {
+        setIsAdmin(false);
+        return false;
+      }
+    }
+    setIsAdmin(false);
+    return false;
+  }, []);
+
   const signInAdmin = useCallback(async () => {
     setAuthError(null);
+    setAuthNotice(null);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
-      if (!isBootstrappedAdminEmail(cred.user)) {
-        try {
-          const adminDoc = await getDoc(doc(db, 'admins', cred.user.uid));
-          if (!adminDoc.exists()) {
-            setAuthError(
-              `The account ${cred.user.email || 'signed in'} is not authorized as a CompanyDocx administrator.`,
-            );
-          }
-        } catch {
-          setAuthError(
-            `The account ${cred.user.email || 'signed in'} is not authorized as a CompanyDocx administrator.`,
-          );
-        }
+      const ok = await evaluateAdminStatus(cred.user);
+      if (!ok) {
+        setAuthError(
+          `The account ${cred.user.email || 'signed in'} is not authorized as a CompanyDocx administrator.`,
+        );
       }
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Sign-in failed.');
+      setAuthError(formatFirebaseAuthError(err));
+    }
+  }, [evaluateAdminStatus]);
+
+  const signInAdminWithCredentials = useCallback(
+    async (identifier: string, password: string) => {
+      setAuthError(null);
+      setAuthNotice(null);
+      const email = resolveAdminLoginIdentifier(identifier);
+      if (!email || !email.includes('@')) {
+        setAuthError('Enter the username Companydocx or an authorized admin email address.');
+        return;
+      }
+      if (!password) {
+        setAuthError('Please enter your password.');
+        return;
+      }
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        if (!cred.user.emailVerified) {
+          setIsAdmin(false);
+          setAuthNotice(
+            `Signed in as ${cred.user.email}. Please verify your email address using the link in your inbox before accessing admin controls.`,
+          );
+          return;
+        }
+        const ok = await evaluateAdminStatus(cred.user);
+        if (!ok) {
+          setAuthError(
+            `The account ${cred.user.email || email} is not authorized as a CompanyDocx administrator.`,
+          );
+        }
+      } catch (err) {
+        setAuthError(formatFirebaseAuthError(err));
+      }
+    },
+    [evaluateAdminStatus],
+  );
+
+  const registerAdminAccount = useCallback(async (identifier: string, password: string) => {
+    setAuthError(null);
+    setAuthNotice(null);
+    const email = resolveAdminLoginIdentifier(identifier);
+    if (!AUTHORIZED_ADMIN_EMAILS.includes(email)) {
+      setAuthError(
+        'Only authorized CompanyDocx admin emails (admin@companydocx.com or logaprasath@companydocx.com) can be registered here.',
+      );
+      return;
+    }
+    if (password.length < 8) {
+      setAuthError('Choose a password that is at least 8 characters long.');
+      return;
+    }
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      await sendEmailVerification(cred.user);
+      setIsAdmin(false);
+      setAuthNotice(
+        `Account created and verification email sent to ${email}. Click the link in your inbox, then press "I've Verified — Refresh".`,
+      );
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err));
     }
   }, []);
+
+  const sendAdminPasswordReset = useCallback(async (identifier: string) => {
+    setAuthError(null);
+    setAuthNotice(null);
+    const email = resolveAdminLoginIdentifier(identifier);
+    if (!email || !email.includes('@')) {
+      setAuthError('Enter the username Companydocx or your admin email first, then click Forgot password.');
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setAuthNotice(
+        `If an account exists for ${email}, a password reset link has been sent to that inbox.`,
+      );
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err));
+    }
+  }, []);
+
+  const resendAdminVerification = useCallback(async () => {
+    setAuthError(null);
+    setAuthNotice(null);
+    if (!auth.currentUser) return;
+    try {
+      await sendEmailVerification(auth.currentUser);
+      setAuthNotice(`Verification email re-sent to ${auth.currentUser.email}.`);
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err));
+    }
+  }, []);
+
+  const refreshAdminSession = useCallback(async () => {
+    setAuthError(null);
+    setAuthNotice(null);
+    if (!auth.currentUser) return;
+    try {
+      await auth.currentUser.reload();
+      await auth.currentUser.getIdToken(true);
+      const refreshed = auth.currentUser;
+      setUser(refreshed);
+      if (!refreshed.emailVerified) {
+        setAuthNotice('Your email is still pending verification. Please check your inbox and spam folder.');
+        return;
+      }
+      const ok = await evaluateAdminStatus(refreshed);
+      if (!ok) {
+        setAuthError(
+          `The account ${refreshed.email || ''} is not authorized as a CompanyDocx administrator.`,
+        );
+      }
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err));
+    }
+  }, [evaluateAdminStatus]);
 
   const signOutAdmin = useCallback(async () => {
     await signOut(auth);
     setEnquiries([]);
     setIsAdmin(false);
     setAuthError(null);
+    setAuthNotice(null);
   }, []);
 
   const saveSiteSettings = useCallback(async (next: SiteSettings) => {
@@ -1002,7 +1180,14 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         user,
         isAdmin,
         authError,
+        authNotice,
+        clearAuthMessages,
         signInAdmin,
+        signInAdminWithCredentials,
+        registerAdminAccount,
+        sendAdminPasswordReset,
+        resendAdminVerification,
+        refreshAdminSession,
         signOutAdmin,
         refreshPublicData,
         loadAdminData,
