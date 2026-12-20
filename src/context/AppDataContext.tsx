@@ -598,8 +598,12 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ? (err as { code: string }).code
         : '';
     switch (code) {
+      case 'auth/unauthorized-domain': {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        return `This domain (${host}) is not authorized in Firebase Authentication yet. Open Firebase Console → Authentication → Settings → Authorized domains and add "${host}".`;
+      }
       case 'auth/operation-not-allowed':
-        return 'Email/Password sign-in is not enabled yet in Firebase Console (Authentication → Sign-in method → Email/Password). You can use Sign In with Google right now.';
+        return 'Email/Password sign-in is disabled in Firebase Console. Enable it under Authentication → Sign-in method → Email/Password → Enable → Save, or use Sign In with Google.';
       case 'auth/invalid-email':
         return 'Please enter a valid admin email address or the username Companydocx.';
       case 'auth/invalid-credential':
