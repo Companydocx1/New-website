@@ -9,6 +9,7 @@ import {
   validateNewPasswordStrength,
   verifyPasswordPbkdf2,
 } from '../_lib/crypto.ts';
+import { buildSeedCatalogRecords } from '../_lib/seed.ts';
 import {
   allowPublicEnquiry,
   checkLoginRateLimit,
@@ -251,12 +252,15 @@ export async function onRequest(context: CFContext): Promise<Response> {
   try {
     // Health endpoint works even before KV is bound so deploy checks diagnose setup cleanly
     if ((method === 'GET' || method === 'HEAD') && subPath === '/health') {
+      const storageBound = Boolean(env.COMPANYDOCX_STORE);
       const payload = {
         ok: true,
         status: 'healthy',
         runtime: 'cloudflare-workers',
         mode: 'production',
-        kvBound: Boolean(env.COMPANYDOCX_STORE),
+        kvBound: storageBound,
+        storageBound,
+        storageBackend: storageBound ? env.STORAGE_BACKEND || 'kv' : 'none',
         envPasswordConfigured: isEnvPasswordConfigured(env),
         sessionSigning:
           (env.SESSION_SECRET || '').trim().length >= 16 ? 'hmac-signed' : 'kv-sha256',
@@ -269,10 +273,31 @@ export async function onRequest(context: CFContext): Promise<Response> {
 
     const kv = env.COMPANYDOCX_STORE;
     if (!kv) {
+      // Allow the public site to display the canonical read-only service catalog while
+      // KV is being bound, while keeping auth, admin, and enquiry writes strictly fail-closed (503).
+      if (method === 'GET' && subPath === '/public/data') {
+        const seeded = buildSeedCatalogRecords();
+        return jsonResponse(
+          {
+            kvBound: false,
+            readOnly: true,
+            settings: null,
+            categories: Object.values(seeded.categories).sort(
+              (a, b) => (Number(a.sortOrder) || 99) - (Number(b.sortOrder) || 99),
+            ),
+            services: Object.values(seeded.services).filter((s) => s.deleted !== true),
+            offers: [],
+            clients: [],
+            reviews: [],
+          },
+          200,
+          false,
+        );
+      }
       return jsonResponse(
         {
           error:
-            'Cloudflare KV binding "COMPANYDOCX_STORE" is not configured yet. Create a KV namespace in Cloudflare, add its [[kv_namespaces]] binding in wrangler.toml (or Dashboard → Settings → Bindings), and redeploy.',
+            'Cloudflare KV binding "COMPANYDOCX_STORE" is not configured on Worker "dilfcompanydocx" yet. Create a KV namespace in Storage & Databases → KV, paste its ID under [[kv_namespaces]] in wrangler.toml (binding = "COMPANYDOCX_STORE"), and push/redeploy.',
           code: 'KV_NOT_BOUND',
         },
         503,

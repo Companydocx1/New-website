@@ -27,6 +27,7 @@ export interface KVNamespace {
 
 export interface CFEnv {
   COMPANYDOCX_STORE?: KVNamespace;
+  STORAGE_BACKEND?: string;
   ADMIN_USERNAME?: string;
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD?: string;

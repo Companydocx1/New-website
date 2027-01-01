@@ -1,4 +1,4 @@
-name = "companydocx"
+name = "dilfcompanydocx"
 main = "worker.ts"
 compatibility_date = "2026-01-01"
 
@@ -8,17 +8,25 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api", "/api/*"]
 
-# IMPORTANT FOR `npx wrangler deploy`:
-# Wrangler treats this file as the source of truth during deployment.
-# If you create a KV namespace in Cloudflare Dashboard, uncomment the block below
-# and paste your real namespace ID so deploys never clear the binding:
-#
+# Zero-config persistent storage: Cloudflare automatically provisions this
+# SQLite-backed Durable Object on deploy (works on Workers Free & Paid plans,
+# strongly consistent, no manual namespace ID required).
+[durable_objects]
+bindings = [
+  { name = "STORE_DO", class_name = "CompanyDocxStore" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CompanyDocxStore"]
+
+# Optional: if you prefer an external KV namespace instead, uncomment and paste its ID:
 # [[kv_namespaces]]
 # binding = "COMPANYDOCX_STORE"
 # id = "<your-kv-namespace-id>"
 #
-# Configure these secrets in Cloudflare Dashboard -> Settings -> Variables and Secrets:
-# - ADMIN_PASSWORD   (optional; if unset, /admin shows the one-time setup form)
-# - ADMIN_USERNAME   (optional; defaults to "Companydocx")
-# - ADMIN_EMAIL      (optional; defaults to "admin@companydocx.com")
-# - SESSION_SECRET   (recommended; strong random 32+ char secret for instant multi-region HMAC sessions)
+# Optional secrets in Cloudflare Dashboard -> dilfcompanydocx -> Settings -> Variables and Secrets:
+# - ADMIN_PASSWORD   (if unset, /admin lets you create your password on first visit)
+# - ADMIN_USERNAME   (defaults to "Companydocx")
+# - ADMIN_EMAIL      (defaults to "admin@companydocx.com")
+# - SESSION_SECRET   (recommended; random 32+ char string for HMAC-signed sessions)
