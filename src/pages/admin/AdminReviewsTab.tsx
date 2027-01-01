@@ -127,7 +127,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
       </div>
 
       {/* Filter Tabs */}
-      <div className="inline-flex items-center gap-1 p-1 bg-white border border-[var(--surface-border)] rounded-sm">
+      <div className="inline-flex items-center gap-1 p-1 bg-[var(--surface-card)] border border-[var(--surface-border)] rounded-sm">
         {(
           [
             ['all', `All (${allReviews.length})`],
@@ -150,7 +150,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {filtered.map((review) => (
-          <div key={review.id} className="bg-white border border-[var(--surface-border)] p-5 flex flex-col">
+          <div key={review.id} className="bg-[var(--surface-card)] border border-[var(--surface-border)] p-5 flex flex-col">
             <div className="flex items-start justify-between gap-3 mb-2">
               <div className="min-w-0">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold mb-1 text-slate-600">
@@ -241,7 +241,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
           role="dialog"
           aria-modal="true"
         >
-          <form onSubmit={handleSave} className="bg-white border border-[var(--surface-border)] w-full max-w-xl my-8">
+          <form onSubmit={handleSave} className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-xl my-8">
             <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
               <h3 className="font-display text-xl font-semibold">
                 {isNew
@@ -270,7 +270,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
                     onChange={(e) =>
                       setEditing({ ...editing, channel: e.target.value as ReviewChannel })
                     }
-                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] bg-white rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] bg-[var(--surface-card)] rounded-sm"
                   >
                     <option value="google">Google My Business Review</option>
                     <option value="whatsapp">WhatsApp Message / Photo</option>
@@ -284,7 +284,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
                   <select
                     value={editing.rating}
                     onChange={(e) => setEditing({ ...editing, rating: Number(e.target.value) || 5 })}
-                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] bg-white rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] bg-[var(--surface-card)] rounded-sm"
                   >
                     {[5, 4, 3, 2, 1].map((n) => (
                       <option key={n} value={n}>
@@ -390,7 +390,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-white rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-[var(--surface-card)] rounded-sm cursor-pointer"
               >
                 Cancel
               </button>
@@ -412,7 +412,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[var(--surface-border)] max-w-md w-full p-6">
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6">
             <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Feedback?
             </h3>

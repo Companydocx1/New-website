@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Menu, MessageCircle, Phone, X } from 'lucide-react';
 import { RouteState } from '../types';
 import { useAppData } from '../context/AppDataContext';
@@ -21,6 +21,29 @@ const NAV_ITEMS = [
 export const Header: React.FC<HeaderProps> = ({ route, onNavigate }) => {
   const { settings } = useAppData();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+
+  useEffect(() => {
+    let rafId = 0;
+    const update = () => {
+      const doc = document.documentElement;
+      const max = Math.max(1, doc.scrollHeight - window.innerHeight);
+      const next = Math.min(1, Math.max(0, window.scrollY / max));
+      setScrollProgress(next);
+      rafId = 0;
+    };
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [route.page]);
 
   const isActive = (key: string) => {
     if (key === 'services' && route.page === 'service-detail') return true;
@@ -67,19 +90,14 @@ export const Header: React.FC<HeaderProps> = ({ route, onNavigate }) => {
                 key={item.key}
                 href={item.path}
                 onClick={(e) => handleNav(e, item.path)}
-                className={`relative py-2 text-[13px] tracking-[0.06em] uppercase whitespace-nowrap shrink-0 transition-colors focus-ring ${
+                data-active={active ? 'true' : 'false'}
+                className={`royal-nav-link py-2 text-[13px] tracking-[0.06em] uppercase whitespace-nowrap shrink-0 transition-colors focus-ring ${
                   active
                     ? 'text-[var(--brand-accent)] font-bold'
                     : 'text-slate-200 font-semibold hover:text-white'
                 }`}
               >
                 {item.label}
-                <span
-                  aria-hidden="true"
-                  className={`absolute left-0 right-0 bottom-0 h-[2px] bg-[var(--brand-accent)] transition-opacity ${
-                    active ? 'opacity-100' : 'opacity-0'
-                  }`}
-                />
               </a>
             );
           })}
@@ -119,7 +137,7 @@ export const Header: React.FC<HeaderProps> = ({ route, onNavigate }) => {
 
       {/* Mobile Navigation Drawer */}
       {menuOpen && (
-        <div className="lg:hidden bg-[var(--brand-primary-deep)] border-t border-[var(--brand-accent)]/35 px-4 pt-2 pb-6 shadow-2xl">
+        <div className="royal-drawer lg:hidden bg-[var(--brand-primary-deep)] border-t border-[var(--brand-accent)]/35 px-4 pt-2 pb-6 shadow-2xl">
           <nav className="divide-y divide-white/10" aria-label="Mobile navigation">
             {NAV_ITEMS.map((item) => {
               const active = isActive(item.key);
@@ -162,6 +180,16 @@ export const Header: React.FC<HeaderProps> = ({ route, onNavigate }) => {
           </div>
         </div>
       )}
+      {/* Scroll Progress Hairline Rule */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none h-[2px] w-full overflow-hidden bg-transparent"
+      >
+        <div
+          className="h-full w-full origin-left bg-gradient-to-r from-[var(--brand-accent)] via-[var(--brand-accent-soft)] to-[var(--brand-accent)]"
+          style={{ transform: `scaleX(${scrollProgress})` }}
+        />
+      </div>
     </header>
   );
 };

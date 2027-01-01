@@ -24,6 +24,7 @@ import {
   slugify,
   truncate,
 } from '../lib/utils';
+import { isHexColorDark } from '../lib/themePresets';
 
 export interface ThemePalette {
   primaryColor: string;
@@ -154,6 +155,7 @@ interface AppDataContextValue {
   deleteCategory: (categoryId: string) => Promise<void>;
   saveService: (service: ServiceItem) => Promise<void>;
   toggleServicePrice: (service: ServiceItem) => Promise<void>;
+  bulkToggleAllPrices: (showPrice: boolean) => Promise<number>;
   toggleServiceActive: (service: ServiceItem) => Promise<void>;
   deleteService: (service: ServiceItem) => Promise<void>;
   saveOffer: (offer: OfferItem) => Promise<void>;
@@ -246,6 +248,7 @@ function applyThemeToRoot(theme: ThemePalette): void {
   root.style.setProperty('--text-primary', textPrimary);
   root.style.setProperty('--text-secondary', textSecondary);
   root.style.setProperty('--text-muted', textMuted);
+  root.setAttribute('data-theme-mode', isHexColorDark(canvas) ? 'dark' : 'light');
 }
 
 async function parseJsonSafe(res: Response): Promise<Record<string, unknown>> {
@@ -772,6 +775,26 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [saveService],
   );
 
+  const bulkToggleAllPrices = useCallback(
+    async (showPrice: boolean): Promise<number> => {
+      const res = await adminFetch('/api/admin/services/bulk-price', {
+        method: 'POST',
+        body: JSON.stringify({ showPrice }),
+      });
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to update price visibility.');
+      }
+      if (Array.isArray(data.services)) {
+        setServerServices(data.services as ServiceItem[]);
+      } else {
+        setServerServices((prev) => prev.map((item) => ({ ...item, showPrice })));
+      }
+      return typeof data.updatedCount === 'number' ? data.updatedCount : 0;
+    },
+    [adminFetch],
+  );
+
   const toggleServiceActive = useCallback(
     async (service: ServiceItem) => {
       await saveService({ ...service, active: !service.active });
@@ -1030,6 +1053,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         deleteCategory,
         saveService,
         toggleServicePrice,
+        bulkToggleAllPrices,
         toggleServiceActive,
         deleteService,
         saveOffer,

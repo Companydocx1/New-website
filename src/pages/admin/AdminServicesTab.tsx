@@ -73,6 +73,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
     getCategoryById,
     saveService,
     toggleServicePrice,
+    bulkToggleAllPrices,
     toggleServiceActive,
     deleteService,
   } = useAppData();
@@ -82,7 +83,14 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
   const [isNew, setIsNew] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ServiceItem | null>(null);
+
+  const visiblePriceCount = useMemo(
+    () => allServices.filter((s) => s.showPrice).length,
+    [allServices],
+  );
+  const hiddenPriceCount = allServices.length - visiblePriceCount;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -102,13 +110,30 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
     try {
       await toggleServicePrice(s);
       onToast(
-        `${s.name}: Price display turned ${!s.showPrice ? 'ON (visible publicly)' : 'OFF (showing "Contact Us for Pricing")'}.`,
+        `${s.name}: Price display turned ${!s.showPrice ? 'ON (visible publicly)' : 'OFF (showing "Contact for Price" button)'}.`,
       );
     } catch (err) {
       onToast(`Failed to update price display for ${s.name}. Please try again.`);
       console.error(err);
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleBulkPrice = async (showPrice: boolean) => {
+    if (allServices.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const count = await bulkToggleAllPrices(showPrice);
+      onToast(
+        showPrice
+          ? `Prices are now SHOWN across ${count} services on the website.`
+          : `Prices are now HIDDEN across ${count} services — "Contact for Price" buttons are active.`,
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to update price visibility.');
+    } finally {
+      setBulkBusy(false);
     }
   };
 
@@ -203,26 +228,46 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
   return (
     <div className="space-y-5">
       {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl font-semibold text-[var(--brand-primary)]">
             Service Management & Price Display Control
           </h2>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Toggle Price Display OFF for any service to show &ldquo;Contact Us for Pricing&rdquo; publicly while keeping the service visible.
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5 tabular-nums">
+            Showing prices on <strong>{visiblePriceCount}</strong> services · Hidden (Contact for Price button) on <strong>{hiddenPriceCount}</strong> services.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setIsNew(true);
-            setEditing(createEmptyService(categories));
-          }}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] rounded-sm cursor-pointer whitespace-nowrap shrink-0"
-        >
-          <Plus className="w-4 h-4 text-[var(--brand-accent)]" />
-          Add New Service
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={bulkBusy || allServices.length === 0}
+            onClick={() => handleBulkPrice(true)}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 rounded-sm cursor-pointer whitespace-nowrap disabled:opacity-50 transition-colors"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            Show All Prices
+          </button>
+          <button
+            type="button"
+            disabled={bulkBusy || allServices.length === 0}
+            onClick={() => handleBulkPrice(false)}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 rounded-sm cursor-pointer whitespace-nowrap disabled:opacity-50 transition-colors"
+          >
+            <EyeOff className="w-3.5 h-3.5" />
+            Hide All Prices
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsNew(true);
+              setEditing(createEmptyService(categories));
+            }}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] rounded-sm cursor-pointer whitespace-nowrap shrink-0 royal-btn-sheen"
+          >
+            <Plus className="w-4 h-4 text-[var(--brand-accent)]" />
+            Add New Service
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -234,25 +279,25 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search services..."
-            className="w-full pl-9 pr-4 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white focus-ring"
+            className="w-full pl-9 pr-4 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-[var(--surface-card)] focus-ring"
           />
         </div>
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value as CategoryId | 'ALL')}
-          className="px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white focus-ring sm:w-72"
+          className="px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-[var(--surface-card)] focus-ring sm:w-80"
         >
           <option value="ALL">All Categories ({allServices.length})</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.code}. {c.name}
+              {c.code}. {c.name} ({allServices.filter((s) => s.categoryId === c.id).length})
             </option>
           ))}
         </select>
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-[var(--surface-border)] overflow-x-auto">
+      <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] overflow-x-auto">
         <table className="w-full text-left border-collapse min-w-[820px]">
           <thead>
             <tr className="border-b border-[var(--surface-border)] bg-[var(--surface-subtle)] text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
@@ -266,18 +311,18 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
           </thead>
           <tbody className="divide-y divide-[var(--surface-border)] text-sm">
             {filtered.map((s) => (
-              <tr key={s.id} className="hover:bg-[#F8FAFC] transition-colors">
+              <tr key={s.id} className="hover:bg-[var(--surface-subtle)]/60 transition-colors">
                 <td className="py-3 px-4">
                   <div className="font-semibold text-[var(--brand-primary)]">{s.name}</div>
-                  <div className="text-xs text-slate-500 truncate max-w-xs">
-                    {s.processingTime} · {s.requiredDocuments.length} docs
+                  <div className="text-xs text-slate-500 truncate max-w-xs tabular-nums">
+                    {s.processingTime} · {s.requiredDocuments.length} docs · {s.faqs.length} FAQs
                   </div>
                 </td>
-                <td className="py-3 px-3 text-xs text-slate-600">
-                  <span className="font-mono-data text-slate-400 mr-1">{s.categoryId}.</span>
+                <td className="py-3 px-3 text-xs text-[var(--text-secondary)]">
+                  <span className="font-mono-data text-[var(--text-muted)] mr-1">{s.categoryId}.</span>
                   {getCategoryById(s.categoryId).shortName}
                 </td>
-                <td className="py-3 px-3 text-right tabular-nums font-medium text-slate-900">
+                <td className="py-3 px-3 text-right tabular-nums font-medium text-[var(--text-primary)]">
                   {s.showPrice ? (
                     formatINR(s.totalPrice)
                   ) : (
@@ -310,7 +355,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                     onClick={() => handleToggleActive(s)}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-sm border cursor-pointer disabled:opacity-50 ${
                       s.active
-                        ? 'bg-white text-[var(--brand-primary)] border-[#CBD5E1] hover:bg-[var(--surface-subtle)]'
+                        ? 'bg-[var(--surface-card)] text-[var(--brand-primary)] border-[#CBD5E1] hover:bg-[var(--surface-subtle)]'
                         : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'
                     }`}
                   >
@@ -360,7 +405,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
         >
           <form
             onSubmit={handleSave}
-            className="bg-white border border-[var(--surface-border)] w-full max-w-3xl my-6 overflow-hidden"
+            className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-3xl my-6 overflow-hidden modal-enter"
           >
             <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
               <h3 className="font-display text-xl font-semibold">
@@ -404,7 +449,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                         categoryName: cat.name,
                       });
                     }}
-                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white focus-ring"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-[var(--surface-card)] focus-ring"
                   >
                     {categories.length === 0 ? (
                       <option value="GENERAL">General Services</option>
@@ -436,7 +481,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                   <select
                     value={editing.iconName}
                     onChange={(e) => setEditing({ ...editing, iconName: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white focus-ring"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-[var(--surface-card)] focus-ring"
                   >
                     {ICON_OPTIONS.map((ic) => (
                       <option key={ic} value={ic}>
@@ -501,7 +546,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                           totalPrice: gf + (editing.professionalFee || 0),
                         });
                       }}
-                      className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white tabular-nums"
+                      className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-[var(--surface-card)] tabular-nums"
                     />
                   </div>
                   <div>
@@ -520,7 +565,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                           totalPrice: (editing.govtFee || 0) + pf,
                         });
                       }}
-                      className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white tabular-nums"
+                      className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-[var(--surface-card)] tabular-nums"
                     />
                   </div>
                   <div>
@@ -534,7 +579,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                       onChange={(e) =>
                         setEditing({ ...editing, totalPrice: Math.max(0, Number(e.target.value) || 0) })
                       }
-                      className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white font-semibold tabular-nums"
+                      className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-[var(--surface-card)] font-semibold tabular-nums"
                     />
                   </div>
                 </div>
@@ -544,7 +589,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                   value={editing.govtFeeLabel}
                   onChange={(e) => setEditing({ ...editing, govtFeeLabel: e.target.value })}
                   placeholder="Government fee note (e.g. Varies by state / capital)"
-                  className="w-full px-3 py-1.5 text-xs border border-[var(--surface-border)] rounded-sm bg-white"
+                  className="w-full px-3 py-1.5 text-xs border border-[var(--surface-border)] rounded-sm bg-[var(--surface-card)]"
                 />
               </div>
 
@@ -630,14 +675,14 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                   </button>
                 </div>
                 {editing.faqs.map((f, idx) => (
-                  <div key={idx} className="grid grid-cols-1 gap-2 p-3 border border-[var(--surface-border)] bg-[#F8FAFC]">
+                  <div key={idx} className="grid grid-cols-1 gap-2 p-3 border border-[var(--surface-border)] bg-[var(--surface-subtle)]">
                     <div className="flex gap-2">
                       <input
                         type="text"
                         placeholder="Question"
                         value={f.question}
                         onChange={(e) => updateFaq(idx, 'question', e.target.value)}
-                        className="flex-1 px-2.5 py-1.5 text-xs border border-[var(--surface-border)] bg-white rounded-sm"
+                        className="flex-1 px-2.5 py-1.5 text-xs border border-[var(--surface-border)] bg-[var(--surface-card)] rounded-sm"
                       />
                       <button
                         type="button"
@@ -652,7 +697,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                       placeholder="Answer"
                       value={f.answer}
                       onChange={(e) => updateFaq(idx, 'answer', e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs border border-[var(--surface-border)] bg-white rounded-sm"
+                      className="w-full px-2.5 py-1.5 text-xs border border-[var(--surface-border)] bg-[var(--surface-card)] rounded-sm"
                     />
                   </div>
                 ))}
@@ -663,7 +708,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 border border-[var(--surface-border)] bg-white rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-slate-700 border border-[var(--surface-border)] bg-[var(--surface-card)] rounded-sm cursor-pointer"
               >
                 Cancel
               </button>
@@ -686,7 +731,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[var(--surface-border)] max-w-md w-full p-6">
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6 modal-enter">
             <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Service?
             </h3>

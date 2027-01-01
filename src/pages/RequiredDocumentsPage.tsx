@@ -81,7 +81,7 @@ export const RequiredDocumentsPage: React.FC<RequiredDocumentsPageProps> = ({
       </section>
 
       {/* Search & Category Bar */}
-      <section className="border-b border-[var(--surface-border)] bg-white">
+      <section className="border-b border-[var(--surface-border)] bg-[var(--surface-card)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex flex-col md:flex-row md:items-center gap-3">
             <div className="relative flex-1 max-w-md">
@@ -91,7 +91,7 @@ export const RequiredDocumentsPage: React.FC<RequiredDocumentsPageProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search service or document name..."
-                className="w-full pl-10 pr-9 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring"
+                className="w-full pl-10 pr-9 py-2.5 text-sm border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-primary)] focus-ring"
               />
               {search && (
                 <button
@@ -109,7 +109,7 @@ export const RequiredDocumentsPage: React.FC<RequiredDocumentsPageProps> = ({
               value={category}
               onChange={(e) => setCategory(e.target.value as CategoryId | 'ALL')}
               aria-label="Filter by service category"
-              className="px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring md:w-80"
+              className="px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-primary)] focus-ring md:w-80"
             >
               <option value="ALL">All Categories ({publicServices.length})</option>
               {categories.map((c) => (
@@ -146,7 +146,7 @@ export const RequiredDocumentsPage: React.FC<RequiredDocumentsPageProps> = ({
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Service List */}
-            <div className="lg:col-span-5 border border-[var(--surface-border)] bg-white max-h-[680px] overflow-y-auto divide-y divide-[var(--surface-border)]">
+            <div className="lg:col-span-5 border border-[var(--surface-border)] bg-[var(--surface-card)] max-h-[680px] overflow-y-auto divide-y divide-[var(--surface-border)]">
               {filtered.map((s) => {
                 const isSelected = activeService?.id === s.id;
                 return (
@@ -182,7 +182,7 @@ export const RequiredDocumentsPage: React.FC<RequiredDocumentsPageProps> = ({
 
             {/* Active Checklist Detail */}
             {activeService && (
-              <div className="lg:col-span-7 bg-white border border-[var(--surface-border)] border-t-2 border-t-[var(--brand-accent)] p-6 sm:p-8">
+              <div className="lg:col-span-7 bg-[var(--surface-card)] border border-[var(--surface-border)] border-t-2 border-t-[var(--brand-accent)] p-6 sm:p-8">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-[var(--surface-border)]">
                   <div>
                     <p className="font-mono-data text-[11px] text-[var(--brand-accent-hover)] mb-1">
@@ -231,7 +231,7 @@ export const RequiredDocumentsPage: React.FC<RequiredDocumentsPageProps> = ({
                           className={`w-full flex items-start gap-3 px-4 py-3 text-left text-sm border transition-colors cursor-pointer ${
                             checked
                               ? 'bg-emerald-50/70 border-emerald-200 text-[var(--text-muted)]'
-                              : 'bg-white border-[var(--surface-border)] hover:border-[var(--brand-accent)]/60 text-[var(--text-primary)]'
+                              : 'bg-[var(--surface-card)] border-[var(--surface-border)] hover:border-[var(--brand-accent)]/60 text-[var(--text-primary)]'
                           }`}
                         >
                           {checked ? (

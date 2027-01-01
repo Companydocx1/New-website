@@ -95,15 +95,15 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({ slug, onNa
               </div>
 
               <h1
-                className="font-display font-bold text-white leading-[1.08] text-balance mb-4"
+                className="font-display font-bold text-white leading-[1.08] text-balance mb-4 hero-rise-2"
                 style={{ fontSize: 'clamp(2.25rem, 4vw, 3.5rem)' }}
               >
                 {service.name}
               </h1>
 
-              <div className="w-20 royal-divider mb-5" aria-hidden="true" />
+              <div className="w-20 royal-divider mb-5 hero-line-grow" aria-hidden="true" />
 
-              <p className="text-base text-slate-200 max-w-2xl leading-relaxed mb-8">
+              <p className="text-base text-slate-200 max-w-2xl leading-relaxed mb-8 hero-rise-3">
                 {service.shortDescription}
               </p>
 
@@ -134,7 +134,7 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({ slug, onNa
             </div>
 
             {/* Fee & Processing Summary Card */}
-            <div className="lg:col-span-4 bg-white text-[var(--text-primary)] border border-[var(--brand-accent)]/40 border-t-4 border-t-[var(--brand-accent)] p-6 sm:p-7 shadow-2xl">
+            <div className="lg:col-span-4 bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--brand-accent)]/40 border-t-4 border-t-[var(--brand-accent)] p-6 sm:p-7 shadow-2xl">
               <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)] mb-4">
                 <Clock className="w-4 h-4 text-[var(--brand-accent)]" />
                 <span>Estimated Time: {service.processingTime}</span>
@@ -167,15 +167,28 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({ slug, onNa
                   </div>
                 </div>
               ) : (
-                <div className="pt-4 border-t border-[var(--surface-border)]">
-                  <span className="block text-xs text-[var(--text-muted)] mb-1">Fee Structure</span>
-                  <p className="font-display text-2xl font-semibold text-[var(--brand-primary)] mb-1.5">
-                    Contact Us for Pricing
-                  </p>
+                <div className="pt-4 border-t border-[var(--surface-border)] space-y-3">
+                  <span className="block text-xs text-[var(--text-muted)]">Fee Structure</span>
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                     Exact fees depend on scope, state jurisdiction, and filing requirements. Request
-                    a tailored quotation below.
+                    a tailored quotation directly from our desk.
                   </p>
+                  <a
+                    href="#service-enquiry"
+                    className="w-full py-3 px-4 inline-flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-[0.08em] bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-[var(--brand-primary-deep)] hover:text-white transition-colors royal-btn-sheen"
+                  >
+                    <Phone className="w-3.5 h-3.5 shrink-0" />
+                    Contact for Price
+                  </a>
+                  <a
+                    href={waHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 px-4 inline-flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-[0.06em] border border-[var(--brand-primary)]/25 text-[var(--brand-primary)] hover:border-[var(--brand-primary)] transition-colors"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 text-[var(--brand-accent)] shrink-0" />
+                    Get Quote on WhatsApp
+                  </a>
                 </div>
               )}
             </div>
@@ -205,7 +218,7 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({ slug, onNa
                   {service.benefits.map((b) => (
                     <li
                       key={b}
-                      className="flex items-start gap-2.5 bg-white p-4 text-sm text-[var(--text-secondary)] leading-relaxed"
+                      className="flex items-start gap-2.5 bg-[var(--surface-card)] p-4 text-sm text-[var(--text-secondary)] leading-relaxed"
                     >
                       <Check
                         className="w-4 h-4 text-[var(--brand-accent)] shrink-0 mt-0.5"
@@ -252,7 +265,7 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({ slug, onNa
                 </button>
               </div>
 
-              <div className="border border-[var(--surface-border)] divide-y divide-[var(--surface-border)] bg-white">
+              <div className="border border-[var(--surface-border)] divide-y divide-[var(--surface-border)] bg-[var(--surface-card)]">
                 {service.requiredDocuments.map((docItem, idx) => (
                   <div
                     key={`${docItem}-${idx}`}
@@ -270,9 +283,14 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({ slug, onNa
 
             {service.faqs.length > 0 && (
               <div>
-                <h2 className="font-display text-2xl font-semibold text-[var(--brand-primary)] mb-4">
-                  Frequently Asked Questions
-                </h2>
+                <div className="flex items-baseline justify-between gap-3 mb-4">
+                  <h2 className="font-display text-2xl font-semibold text-[var(--brand-primary)]">
+                    Frequently Asked Questions
+                  </h2>
+                  <span className="font-mono-data text-xs text-[var(--text-muted)] tabular-nums">
+                    {service.faqs.length} Answers
+                  </span>
+                </div>
                 <div className="border-y border-[var(--surface-border)] divide-y divide-[var(--surface-border)]">
                   {service.faqs.map((faq, idx) => {
                     const expanded = openFaq === idx;
@@ -282,22 +300,24 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({ slug, onNa
                           type="button"
                           onClick={() => setOpenFaq(expanded ? null : idx)}
                           aria-expanded={expanded}
-                          className="w-full py-4 flex items-center justify-between gap-4 text-left cursor-pointer"
+                          className="w-full py-4 flex items-center justify-between gap-4 text-left cursor-pointer group"
                         >
-                          <span className="text-sm font-semibold text-[var(--brand-primary)]">
+                          <span className="text-sm font-semibold text-[var(--brand-primary)] group-hover:text-[var(--brand-accent-hover)] transition-colors">
                             {faq.question}
                           </span>
                           <ChevronDown
-                            className={`w-4 h-4 text-[var(--brand-accent)] shrink-0 transition-transform ${
+                            className={`w-4 h-4 text-[var(--brand-accent)] shrink-0 transition-transform duration-300 ${
                               expanded ? 'rotate-180' : ''
                             }`}
                           />
                         </button>
-                        {expanded && (
-                          <p className="pb-4 text-sm text-[var(--text-secondary)] leading-relaxed pr-6">
-                            {faq.answer}
-                          </p>
-                        )}
+                        <div className="faq-panel" data-open={expanded ? 'true' : 'false'}>
+                          <div className="faq-panel-inner">
+                            <p className="pb-4 text-sm text-[var(--text-secondary)] leading-relaxed pr-6">
+                              {faq.answer}
+                            </p>
+                          </div>
+                        </div>
                       </div>
                     );
                   })}

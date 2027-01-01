@@ -7,6 +7,7 @@ export type StoredRecord = Record<string, unknown>;
 
 export interface ServerDataStore {
   version: number;
+  catalogSeeded?: boolean;
   adminCredential: AdminCredentialRecord | null;
   settings: StoredRecord | null;
   categories: Record<string, StoredRecord>;
@@ -37,6 +38,7 @@ export function getStoreFilePath(): string {
 function emptyStore(): ServerDataStore {
   return {
     version: 1,
+    catalogSeeded: false,
     adminCredential: null,
     settings: null,
     categories: {},
@@ -150,6 +152,7 @@ export function readStore(): ServerDataStore {
       const parsed = JSON.parse(raw) as Partial<ServerDataStore>;
       cachedStore = {
         version: 1,
+        catalogSeeded: Boolean(parsed.catalogSeeded),
         adminCredential: parsed.adminCredential || null,
         settings: parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : null,
         categories: parsed.categories && typeof parsed.categories === 'object' ? parsed.categories : {},

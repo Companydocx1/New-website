@@ -107,7 +107,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
       </div>
 
       {allClients.length === 0 ? (
-        <div className="bg-white border border-[var(--surface-border)] p-12 text-center">
+        <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] p-12 text-center">
           <h3 className="font-display text-lg font-semibold text-[var(--brand-primary)] mb-1">
             No clients added yet
           </h3>
@@ -116,7 +116,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {allClients.map((client) => (
-            <div key={client.id} className="bg-white border border-[var(--surface-border)] p-5 flex flex-col">
+            <div key={client.id} className="bg-[var(--surface-card)] border border-[var(--surface-border)] p-5 flex flex-col">
               <div className="flex items-start gap-3.5 mb-3">
                 {client.logoUrl ? (
                   <div className="w-12 h-12 rounded-sm border border-[var(--surface-border)] bg-white p-1 shrink-0 overflow-hidden">
@@ -191,7 +191,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
           role="dialog"
           aria-modal="true"
         >
-          <form onSubmit={handleSave} className="bg-white border border-[var(--surface-border)] w-full max-w-xl my-8">
+          <form onSubmit={handleSave} className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-xl my-8">
             <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
               <h3 className="font-display text-xl font-semibold">
                 {isNew ? 'Add Client Organization' : `Edit Client: ${editing.name}`}
@@ -311,7 +311,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-white rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-[var(--surface-card)] rounded-sm cursor-pointer"
               >
                 Cancel
               </button>
@@ -333,7 +333,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[var(--surface-border)] max-w-md w-full p-6">
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6">
             <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Client?
             </h3>

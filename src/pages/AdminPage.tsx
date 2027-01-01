@@ -19,7 +19,6 @@ import {
   Menu,
   Palette,
   ShieldCheck,
-  Sparkles,
   Star,
   Tag,
   X,
@@ -36,8 +35,8 @@ import { AdminReviewsTab } from './admin/AdminReviewsTab';
 import { AdminEnquiriesTab } from './admin/AdminEnquiriesTab';
 import { AdminSettingsTab } from './admin/AdminSettingsTab';
 import { AdminSecurityTab } from './admin/AdminSecurityTab';
-import { ASSET_IMAGES, formatDateTimeDisplay, isOfferExpired } from '../lib/utils';
-import { EnquiryStatus } from '../types';
+import { AdminDashboardTab } from './admin/AdminDashboardTab';
+import { ASSET_IMAGES } from '../lib/utils';
 
 type AdminTab =
   | 'overview'
@@ -68,7 +67,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Workspace',
     items: [
-      { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+      { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'enquiries', label: 'Enquiries', icon: Inbox },
     ],
   },
@@ -113,33 +112,11 @@ function computePasswordStrength(password: string): { pct: number; label: string
   return { pct: 100, label: 'Strong', color: 'bg-emerald-600' };
 }
 
-function getStatusStyle(status: EnquiryStatus): { label: string; className: string } {
-  if (status === 'completed') {
-    return {
-      label: 'Completed',
-      className: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    };
-  }
-  if (status === 'pending') {
-    return {
-      label: 'Pending',
-      className: 'bg-amber-50 text-amber-800 border-amber-200',
-    };
-  }
-  return {
-    label: 'New',
-    className: 'bg-sky-50 text-sky-900 border-sky-200',
-  };
-}
-
 export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
   const {
     settings,
     categories,
     allServices,
-    allOffers,
-    allClients,
-    allReviews,
     enquiries,
     authReady,
     authStatus,
@@ -499,72 +476,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
     );
   }
 
-  // Dashboard KPI Calculations
+  // Sidebar Badge Counts
   const totalServices = allServices.length;
-  const activeServices = allServices.filter((s) => s.active && !s.deleted).length;
-  const totalEnquiries = enquiries.length;
   const newEnquiries = enquiries.filter((e) => e.status === 'new').length;
-  const pendingEnquiries = enquiries.filter((e) => e.status === 'pending').length;
-  const completedEnquiries = enquiries.filter((e) => e.status === 'completed').length;
-  const activeOffers = allOffers.filter(
-    (o) => o.active && !o.deleted && !isOfferExpired(o.validUntil),
-  ).length;
-  const activeClients = allClients.filter((c) => c.active && !c.deleted).length;
-  const publishedReviews = allReviews.filter((r) => r.active && !r.deleted).length;
-  const priceHiddenCount = allServices.filter((s) => !s.showPrice).length;
-
-  const primaryKpis: {
-    label: string;
-    value: number;
-    meta: string;
-    tab: AdminTab;
-    icon: React.ComponentType<{ className?: string }>;
-  }[] = [
-    {
-      label: 'Total Enquiries',
-      value: totalEnquiries,
-      meta: `${pendingEnquiries} pending · ${completedEnquiries} closed`,
-      tab: 'enquiries',
-      icon: Inbox,
-    },
-    {
-      label: 'New Leads',
-      value: newEnquiries,
-      meta: newEnquiries > 0 ? 'Awaiting response' : 'All caught up',
-      tab: 'enquiries',
-      icon: Sparkles,
-    },
-    {
-      label: 'Published Services',
-      value: activeServices,
-      meta: `${totalServices} total · ${priceHiddenCount} price hidden`,
-      tab: 'services',
-      icon: Briefcase,
-    },
-    {
-      label: 'Practice Divisions',
-      value: categories.length,
-      meta: 'Admin-managed categories',
-      tab: 'categories',
-      icon: FolderKanban,
-    },
-  ];
-
-  const secondaryKpis: { label: string; value: number; tab: AdminTab }[] = [
-    { label: 'Active Offers', value: activeOffers, tab: 'offers' },
-    { label: 'Published Clients', value: activeClients, tab: 'clients' },
-    { label: 'Live Reviews', value: publishedReviews, tab: 'reviews' },
-    { label: 'Prices Hidden', value: priceHiddenCount, tab: 'services' },
-  ];
-
   const currentNavItem = FLAT_NAV_ITEMS.find((i) => i.id === activeTab);
-  const themeSwatches = [
-    { label: 'Deep', color: settings.primaryDeepColor },
-    { label: 'Primary', color: settings.primaryColor },
-    { label: 'Accent', color: settings.accentColor },
-    { label: 'Canvas', color: settings.canvasColor },
-    { label: 'Card', color: settings.cardColor },
-  ];
 
   return (
     <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)] flex flex-col lg:flex-row">
@@ -763,236 +678,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
             </div>
           )}
 
-          {activeTab === 'overview' && (
-            <div className="space-y-6">
-              {/* Executive Welcome Banner */}
-              <section className="relative bg-[var(--brand-primary-deep)] text-white p-6 sm:p-8 border-t-3 border-[var(--brand-accent)] overflow-hidden">
-                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                  <div className="space-y-1.5 max-w-2xl">
-                    <p className="eyebrow-gold">Command Center · Full Site Control</p>
-                    <h1 className="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">
-                      {settings.firmName}
-                    </h1>
-                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                      {settings.address} · <span className="tabular-nums">{settings.phone}</span> ·{' '}
-                      {settings.email}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('categories')}
-                      className="px-4 py-2.5 text-xs font-bold uppercase tracking-[0.06em] border border-white/25 text-white hover:border-[var(--brand-accent)] hover:text-[var(--brand-accent)] cursor-pointer transition-colors"
-                    >
-                      Manage Categories
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('settings')}
-                      className="px-4 py-2.5 text-xs font-bold uppercase tracking-[0.06em] bg-[var(--brand-accent)] text-[var(--brand-primary-deep)] hover:bg-[var(--brand-accent-hover)] hover:text-white cursor-pointer transition-colors"
-                    >
-                      Edit Colour Theme
-                    </button>
-                  </div>
-                </div>
-              </section>
-
-              {/* Primary Clickable KPI Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {primaryKpis.map((k) => {
-                  const Icon = k.icon;
-                  return (
-                    <button
-                      key={k.label}
-                      type="button"
-                      onClick={() => setActiveTab(k.tab)}
-                      className="bg-[var(--surface-card)] border border-[var(--surface-border)] border-t-2 border-t-[var(--brand-accent)] p-5 text-left hover:border-[var(--brand-accent)] transition-colors cursor-pointer group"
-                    >
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--text-muted)]">
-                          {k.label}
-                        </span>
-                        <Icon className="w-4 h-4 text-[var(--brand-accent)]" />
-                      </div>
-                      <span className="block font-display text-3xl sm:text-4xl font-bold text-[var(--brand-primary)] tabular-nums leading-none mb-2">
-                        {k.value}
-                      </span>
-                      <span className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                        <span className="truncate">{k.meta}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--brand-accent)] shrink-0" />
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Compact Secondary Ledger */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--surface-border)] border border-[var(--surface-border)]">
-                {secondaryKpis.map((k) => (
-                  <button
-                    key={k.label}
-                    type="button"
-                    onClick={() => setActiveTab(k.tab)}
-                    className="bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)]/50 px-5 py-3.5 flex items-center justify-between text-left transition-colors cursor-pointer"
-                  >
-                    <span className="text-xs font-medium text-[var(--text-secondary)]">
-                      {k.label}
-                    </span>
-                    <span className="font-mono-data text-lg font-bold text-[var(--brand-primary)] tabular-nums">
-                      {k.value}
-                    </span>
-                  </button>
-                ))}
-              </div>
-
-              {/* Operational Workspace Split */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* Recent Enquiries Table */}
-                <div className="lg:col-span-8 bg-[var(--surface-card)] border border-[var(--surface-border)]">
-                  <div className="px-5 py-4 border-b border-[var(--surface-border)] flex items-center justify-between">
-                    <div>
-                      <h2 className="font-display text-lg font-bold text-[var(--brand-primary)]">
-                        Recent Customer Enquiries
-                      </h2>
-                      <p className="text-[11px] text-[var(--text-muted)]">
-                        Live leads submitted directly from the public website
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('enquiries')}
-                      className="text-xs font-bold uppercase tracking-[0.06em] text-[var(--brand-primary)] hover:text-[var(--brand-accent-hover)] underline underline-offset-4 cursor-pointer"
-                    >
-                      View All
-                    </button>
-                  </div>
-
-                  {enquiries.length === 0 ? (
-                    <div className="p-10 text-center space-y-2">
-                      <Inbox className="w-7 h-7 text-[var(--brand-accent)] mx-auto" strokeWidth={1.6} />
-                      <p className="text-sm font-semibold text-[var(--brand-primary)]">
-                        No enquiries received yet
-                      </p>
-                      <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-                        Submissions from the consultation form are stored privately here for admin
-                        follow-up and CSV export.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-[var(--surface-border)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] uppercase tracking-wider text-[10px] font-semibold">
-                            <th className="py-2.5 px-4">Reference</th>
-                            <th className="py-2.5 px-3">Customer</th>
-                            <th className="py-2.5 px-3">Service</th>
-                            <th className="py-2.5 px-3">Status</th>
-                            <th className="py-2.5 px-4 text-right">Received</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--surface-border)]">
-                          {enquiries.slice(0, 7).map((e) => {
-                            const badge = getStatusStyle(e.status);
-                            return (
-                              <tr
-                                key={e.id}
-                                onClick={() => setActiveTab('enquiries')}
-                                className="hover:bg-[var(--surface-subtle)]/45 cursor-pointer transition-colors"
-                              >
-                                <td className="py-3 px-4 font-mono-data text-[var(--brand-primary)] font-semibold whitespace-nowrap">
-                                  {e.enquiryRef}
-                                </td>
-                                <td className="py-3 px-3 font-medium text-[var(--text-primary)]">
-                                  {e.customerName}
-                                </td>
-                                <td className="py-3 px-3 text-[var(--text-secondary)] truncate max-w-[180px]">
-                                  {e.serviceName}
-                                </td>
-                                <td className="py-3 px-3">
-                                  <span
-                                    className={`inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide border ${badge.className}`}
-                                  >
-                                    {badge.label}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-4 text-right tabular-nums text-[var(--text-muted)] whitespace-nowrap">
-                                  {formatDateTimeDisplay(e.submittedAtIso)}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-
-                {/* Right Column: Active Theme + Quick Management */}
-                <div className="lg:col-span-4 space-y-5">
-                  <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] p-5 space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h2 className="font-display text-lg font-bold text-[var(--brand-primary)]">
-                        Active Colour Theme
-                      </h2>
-                      <Palette className="w-4 h-4 text-[var(--brand-accent)]" />
-                    </div>
-                    <div className="grid grid-cols-5 border border-[var(--surface-border)] overflow-hidden">
-                      {themeSwatches.map((sw) => (
-                        <div key={sw.label} className="text-center">
-                          <div className="h-9" style={{ backgroundColor: sw.color }} />
-                          <span className="block py-1 text-[10px] font-mono-data text-[var(--text-muted)] bg-[var(--surface-canvas)]">
-                            {sw.label}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('settings')}
-                      className="w-full py-2.5 text-xs font-bold uppercase tracking-[0.06em] border border-[var(--brand-primary)]/25 text-[var(--brand-primary)] hover:border-[var(--brand-accent)] hover:bg-[var(--surface-subtle)]/50 cursor-pointer transition-colors"
-                    >
-                      Customize Entire Website Theme
-                    </button>
-                  </div>
-
-                  <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] p-5 space-y-2.5">
-                    <h2 className="font-display text-lg font-bold text-[var(--brand-primary)] mb-1">
-                      Quick Management
-                    </h2>
-                    {[
-                      { label: 'Add / Edit Categories', tab: 'categories' as AdminTab },
-                      { label: 'Services & Price Display ON/OFF', tab: 'services' as AdminTab },
-                      { label: 'Document Checklists & PDFs', tab: 'documents' as AdminTab },
-                      { label: 'Special Offers & Bundles', tab: 'offers' as AdminTab },
-                      { label: 'Clients & Testimonials', tab: 'clients' as AdminTab },
-                      { label: 'Reviews & WhatsApp Feedback', tab: 'reviews' as AdminTab },
-                      { label: 'Account Password & Sessions', tab: 'security' as AdminTab },
-                    ].map((action) => (
-                      <button
-                        key={action.tab}
-                        type="button"
-                        onClick={() => setActiveTab(action.tab)}
-                        className="w-full py-2 px-3.5 text-left text-xs font-semibold text-[var(--text-primary)] border border-[var(--surface-border)] hover:border-[var(--brand-accent)] flex items-center justify-between cursor-pointer transition-colors"
-                      >
-                        <span>{action.label}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-[var(--brand-accent)] shrink-0" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'categories' && <AdminCategoriesTab onToast={showToast} />}
-          {activeTab === 'services' && <AdminServicesTab onToast={showToast} />}
-          {activeTab === 'documents' && <AdminDocumentsTab onToast={showToast} />}
-          {activeTab === 'offers' && <AdminOffersTab onToast={showToast} />}
-          {activeTab === 'clients' && <AdminClientsTab onToast={showToast} />}
-          {activeTab === 'reviews' && <AdminReviewsTab onToast={showToast} />}
-          {activeTab === 'enquiries' && <AdminEnquiriesTab onToast={showToast} />}
-          {activeTab === 'settings' && <AdminSettingsTab onToast={showToast} />}
-          {activeTab === 'security' && <AdminSecurityTab onToast={showToast} />}
+          <div key={activeTab} className="tab-enter">
+            {activeTab === 'overview' && (
+              <AdminDashboardTab
+                onNavigateTab={setActiveTab}
+                onNavigateSite={onNavigate}
+                onToast={showToast}
+              />
+            )}
+            {activeTab === 'categories' && <AdminCategoriesTab onToast={showToast} />}
+            {activeTab === 'services' && <AdminServicesTab onToast={showToast} />}
+            {activeTab === 'documents' && <AdminDocumentsTab onToast={showToast} />}
+            {activeTab === 'offers' && <AdminOffersTab onToast={showToast} />}
+            {activeTab === 'clients' && <AdminClientsTab onToast={showToast} />}
+            {activeTab === 'reviews' && <AdminReviewsTab onToast={showToast} />}
+            {activeTab === 'enquiries' && <AdminEnquiriesTab onToast={showToast} />}
+            {activeTab === 'settings' && <AdminSettingsTab onToast={showToast} />}
+            {activeTab === 'security' && <AdminSecurityTab onToast={showToast} />}
+          </div>
         </main>
       </div>
     </div>

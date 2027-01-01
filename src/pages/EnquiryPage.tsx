@@ -173,7 +173,7 @@ export const EnquiryPage: React.FC<EnquiryPageProps> = ({ preselectedServiceId }
         </div>
 
         {/* Google Maps Embed */}
-        <div className="bg-white border border-[var(--surface-border)] overflow-hidden">
+        <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] overflow-hidden">
           <div className="px-6 py-4 border-b border-[var(--surface-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-2xl font-semibold text-[var(--brand-primary)]">

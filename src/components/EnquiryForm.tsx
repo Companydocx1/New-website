@@ -116,7 +116,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
   if (submitted) {
     const waText = `Hello ${settings.firmName}, I just submitted enquiry ${submitted.enquiryRef} for ${submitted.serviceName}. Name: ${submitted.customerName}, Phone: ${submitted.mobileNumber}.`;
     return (
-      <div className="bg-white border border-[var(--surface-border)] p-6 sm:p-8 text-center">
+      <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] p-6 sm:p-8 text-center">
         <div className="w-12 h-12 mx-auto border border-emerald-200 bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4">
           <CheckCircle2 className="w-6 h-6" />
         </div>
@@ -184,7 +184,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
   return (
     <form
       onSubmit={handleSubmit}
-      className={`bg-white border border-[var(--surface-border)] border-t-0 ${compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'}`}
+      className={`bg-[var(--surface-card)] border border-[var(--surface-border)] border-t-0 ${compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'}`}
       noValidate
     >
       {heading && (
@@ -219,7 +219,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             value={customerName}
             onChange={(e) => setCustomerName(e.target.value)}
             placeholder="Your full name"
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-primary)] focus-ring"
           />
         </div>
 
@@ -234,7 +234,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             value={mobileNumber}
             onChange={(e) => setMobileNumber(e.target.value)}
             placeholder="+91 98XXXXXXXX"
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring tabular-nums"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-primary)] focus-ring tabular-nums"
           />
         </div>
 
@@ -260,7 +260,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             value={sameAsMobile ? mobileNumber : whatsappNumber}
             onChange={(e) => setWhatsappNumber(e.target.value)}
             placeholder="+91 98XXXXXXXX"
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] text-[var(--text-primary)] focus-ring tabular-nums"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-[var(--surface-card)] disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] text-[var(--text-primary)] focus-ring tabular-nums"
           />
         </div>
 
@@ -275,7 +275,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@company.com"
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-primary)] focus-ring"
           />
         </div>
 
@@ -286,7 +286,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
           <select
             value={serviceCategory}
             onChange={(e) => setServiceCategory(e.target.value)}
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-primary)] focus-ring"
           >
             {categories.map((cat) => (
               <option key={cat.id} value={cat.name}>
@@ -304,7 +304,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
           <select
             value={serviceName}
             onChange={(e) => setServiceName(e.target.value)}
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-primary)] focus-ring"
           >
             {filteredServices.map((s) => (
               <option key={s.id} value={s.name}>
@@ -330,7 +330,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
                   className={`py-2 px-3 text-xs font-semibold border transition-colors cursor-pointer ${
                     active
                       ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]'
-                      : 'bg-white text-[var(--text-secondary)] border-[var(--surface-border)] hover:border-[var(--brand-primary)]/40'
+                      : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--surface-border)] hover:border-[var(--brand-primary)]/40'
                   }`}
                 >
                   {method}
@@ -350,7 +350,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Briefly describe your business type, state, timeline, or question..."
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring resize-y"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-primary)] focus-ring resize-y"
           />
         </div>
       </div>

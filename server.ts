@@ -41,6 +41,26 @@ import {
   writeStore,
 } from './server/store.ts';
 import type { StoredRecord } from './server/store.ts';
+import { buildSeedCatalogRecords } from './server/seedCatalog.ts';
+
+function ensureInitialCatalogSeeded(): void {
+  const store = readStore();
+  if (
+    store.catalogSeeded ||
+    Object.keys(store.categories).length > 0 ||
+    Object.keys(store.services).length > 0
+  ) {
+    return;
+  }
+  const { categories, services } = buildSeedCatalogRecords();
+  store.categories = categories;
+  store.services = services;
+  store.catalogSeeded = true;
+  writeStore(store);
+  console.log(
+    `Seeded initial catalog: ${Object.keys(categories).length} categories, ${Object.keys(services).length} services.`,
+  );
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -75,6 +95,7 @@ function asPlainObject(body: unknown): StoredRecord | null {
 }
 
 async function createApp() {
+  ensureInitialCatalogSeeded();
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -526,6 +547,35 @@ async function createApp() {
     delete store.categories[id];
     writeStore(store);
     res.status(200).json({ ok: true, id });
+  });
+
+  // Bulk show/hide prices across all services (Admin-only)
+  adminRouter.post('/services/bulk-price', (req, res) => {
+    const body = asPlainObject(req.body);
+    if (!body || typeof body.showPrice !== 'boolean') {
+      res.status(400).json({ error: 'Please specify showPrice as true or false.' });
+      return;
+    }
+    const store = readStore();
+    const nowIso = new Date().toISOString();
+    let updatedCount = 0;
+    for (const key of Object.keys(store.services)) {
+      const existing = store.services[key];
+      if (!existing || existing.deleted === true) continue;
+      store.services[key] = {
+        ...existing,
+        showPrice: body.showPrice,
+        updatedAt: nowIso,
+      };
+      updatedCount += 1;
+    }
+    writeStore(store);
+    res.status(200).json({
+      ok: true,
+      showPrice: body.showPrice,
+      updatedCount,
+      services: Object.values(store.services),
+    });
   });
 
   // Services CRUD

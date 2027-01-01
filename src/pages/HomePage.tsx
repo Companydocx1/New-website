@@ -19,6 +19,7 @@ import { CategoryId } from '../types';
 import { SafeImage } from '../components/SafeImage';
 import { IconMapper } from '../components/IconMapper';
 import { EnquiryForm } from '../components/EnquiryForm';
+import { ScrollReveal } from '../components/ScrollReveal';
 import {
   ASSET_IMAGES,
   buildMapEmbedUrl,
@@ -118,7 +119,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <SafeImage
             src={heroBgSrc}
             alt={`${settings.firmName} Law and Accounting Chamber in Thousand Lights, Chennai`}
-            className="w-full h-full object-cover object-center scale-[1.01]"
+            className="w-full h-full object-cover object-center hero-kenburns"
           />
           <div aria-hidden="true" className="absolute inset-0 royal-hero-overlay" />
         </div>
@@ -127,7 +128,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end">
             {/* Commanding Left Editorial Column */}
             <div className="lg:col-span-8">
-              <div className="flex items-center gap-3 mb-5">
+              <div className="flex items-center gap-3 mb-5 hero-rise-1">
                 <span className="w-10 h-[2px] bg-[var(--brand-accent)]" aria-hidden="true" />
                 <p className="eyebrow-gold">
                   {settings.tagline} · Thousand Lights, Chennai
@@ -135,23 +136,23 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               </div>
 
               <h1
-                className="font-display font-bold text-white leading-[1.06] tracking-[-0.015em] text-balance mb-6 drop-shadow-sm"
+                className="font-display font-bold text-white leading-[1.06] tracking-[-0.015em] text-balance mb-6 drop-shadow-sm hero-rise-2"
                 style={{ fontSize: 'clamp(2.55rem, 5vw, 4.45rem)' }}
               >
                 {settings.heroHeading}
               </h1>
 
-              <div className="w-24 royal-divider mb-6" aria-hidden="true" />
+              <div className="w-24 royal-divider mb-6 hero-line-grow" aria-hidden="true" />
 
-              <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl mb-9 font-normal">
+              <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl mb-9 font-normal hero-rise-3">
                 {settings.heroSubheading}
               </p>
 
-              <div className="flex flex-wrap items-center gap-4 mb-10">
+              <div className="flex flex-wrap items-center gap-4 mb-10 hero-rise-4">
                 <button
                   type="button"
                   onClick={() => onNavigate('/services')}
-                  className="inline-flex items-center gap-2.5 px-7 py-4 min-h-[50px] text-xs font-extrabold uppercase tracking-[0.09em] bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-[var(--brand-primary-deep)] hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-ring shadow-lg"
+                  className="inline-flex items-center gap-2.5 px-7 py-4 min-h-[50px] text-xs font-extrabold uppercase tracking-[0.09em] bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-[var(--brand-primary-deep)] hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-ring shadow-lg royal-btn-sheen"
                 >
                   Explore Services
                   <ArrowRight className="w-4 h-4" />
@@ -275,23 +276,25 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
       {/* ASYMMETRIC PRACTICE AREAS BENTO */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-18 lg:py-24">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-          <div className="max-w-2xl">
-            <p className="eyebrow mb-2.5">Practice Divisions</p>
-            <div className="w-14 royal-divider mb-3.5" aria-hidden="true" />
-            <h2 className="font-display text-3xl sm:text-4xl lg:text-[2.6rem] font-bold text-[var(--brand-primary)] leading-[1.12] text-balance">
-              Ten Integrated Legal, Tax & Compliance Desks
-            </h2>
+        <ScrollReveal variant="up">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+            <div className="max-w-2xl">
+              <p className="eyebrow mb-2.5">Practice Divisions</p>
+              <div className="w-14 royal-divider mb-3.5" aria-hidden="true" />
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-[2.6rem] font-bold text-[var(--brand-primary)] leading-[1.12] text-balance">
+                Ten Integrated Legal, Tax & Compliance Desks
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('/required-documents')}
+              className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.07em] text-[var(--brand-primary)] underline decoration-[var(--brand-accent)] decoration-2 underline-offset-6 hover:text-[var(--brand-accent-hover)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Download Document Checklists (PDF)
+              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('/required-documents')}
-            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.07em] text-[var(--brand-primary)] underline decoration-[var(--brand-accent)] decoration-2 underline-offset-6 hover:text-[var(--brand-accent-hover)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Download Document Checklists (PDF)
-            <ArrowUpRight className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
-          </button>
-        </div>
+        </ScrollReveal>
 
         {/* 2 Bold Marquee Practice Cards */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
@@ -302,7 +305,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 key={cat.id}
                 type="button"
                 onClick={() => onNavigate(`/services?category=${cat.id}`)}
-                className="group relative bg-[var(--brand-primary-deep)] text-white text-left cursor-pointer grid grid-cols-1 sm:grid-cols-12 overflow-hidden border border-[var(--brand-accent)]/35 hover:border-[var(--brand-accent)] transition-all shadow-lg"
+                className="royal-card-3d group relative bg-[var(--brand-primary-deep)] text-white text-left cursor-pointer grid grid-cols-1 sm:grid-cols-12 overflow-hidden border border-[var(--brand-accent)]/35 hover:border-[var(--brand-accent)] shadow-lg"
               >
                 <div className="sm:col-span-5 aspect-[4/3] sm:aspect-auto sm:min-h-[240px] relative overflow-hidden">
                   <SafeImage
@@ -454,7 +457,11 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {displayedServices.map((service, idx) => (
-              <article key={service.id} className="royal-card p-6 sm:p-7 flex flex-col">
+              <article
+                key={`${activeDivision}-${service.id}`}
+                className="royal-card reveal-card p-6 sm:p-7 flex flex-col"
+                style={{ animationDelay: `${idx * 45}ms` }}
+              >
                 <div className="flex items-center justify-between gap-2 font-mono-data text-[11px] mb-2.5">
                   <span className="font-semibold text-[var(--brand-accent-hover)] tracking-wide">
                     {getServiceCode(service.id)} · {String(idx + 1).padStart(2, '0')}
@@ -503,12 +510,16 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                       </div>
                     </>
                   ) : (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[var(--text-muted)] font-medium">Indicative Fee</span>
-                      <span className="font-bold text-[var(--brand-accent-hover)]">
-                        Contact Us for Pricing
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate(`/enquiry?serviceId=${encodeURIComponent(service.id)}`)
+                      }
+                      className="w-full py-2 px-3 inline-flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-[0.06em] bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-[var(--brand-primary-deep)] hover:text-white transition-colors cursor-pointer royal-btn-sheen"
+                    >
+                      <Phone className="w-3.5 h-3.5 shrink-0" />
+                      Contact for Price
+                    </button>
                   )}
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[var(--text-muted)] font-medium">Required Documents</span>
@@ -522,7 +533,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => onNavigate(`/services/${service.slug}`)}
-                    className="py-2.5 px-3 text-[11px] font-bold uppercase tracking-[0.06em] border border-[var(--brand-primary)]/25 text-[var(--brand-primary)] hover:border-[var(--brand-primary)] bg-white transition-colors cursor-pointer whitespace-nowrap"
+                    className="py-2.5 px-3 text-[11px] font-bold uppercase tracking-[0.06em] border border-[var(--brand-primary)]/25 text-[var(--brand-primary)] hover:border-[var(--brand-accent)] bg-[var(--surface-card)] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Details & Docs
                   </button>
@@ -531,9 +542,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                     onClick={() =>
                       onNavigate(`/enquiry?serviceId=${encodeURIComponent(service.id)}`)
                     }
-                    className="py-2.5 px-3 text-[11px] font-bold uppercase tracking-[0.06em] bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-accent)] hover:text-[var(--brand-primary-deep)] transition-colors cursor-pointer whitespace-nowrap"
+                    className="py-2.5 px-3 text-[11px] font-bold uppercase tracking-[0.06em] bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-accent)] hover:text-[var(--brand-primary-deep)] transition-colors cursor-pointer whitespace-nowrap royal-btn-sheen"
                   >
-                    Enquire Now
+                    {service.showPrice ? 'Enquire Now' : 'Get Quote'}
                   </button>
                 </div>
               </article>
@@ -644,7 +655,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
       {/* WHY CHOOSE & FOUR-STEP ENGAGEMENT PROCESS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-18 lg:py-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          <div className="lg:col-span-5">
+          <ScrollReveal variant="left" className="lg:col-span-5">
             <p className="eyebrow mb-2.5">Why {settings.firmName}</p>
             <div className="w-14 royal-divider mb-3.5" aria-hidden="true" />
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-[var(--brand-primary)] leading-[1.12] text-balance mb-5">
@@ -673,9 +684,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 Income Tax, Audits & Payroll · FSSAI, IEC, Drug, PSARA & Municipal Licences
               </p>
             </div>
-          </div>
+          </ScrollReveal>
 
-          <div className="lg:col-span-7">
+          <ScrollReveal variant="right" delay={100} className="lg:col-span-7">
             <p className="eyebrow mb-2.5">Engagement Process</p>
             <div className="w-14 royal-divider mb-3.5" aria-hidden="true" />
             <h3 className="font-display text-2xl sm:text-3xl font-bold text-[var(--brand-primary)] mb-8">
@@ -723,7 +734,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 </li>
               ))}
             </ol>
-          </div>
+          </ScrollReveal>
         </div>
       </section>
 
@@ -979,22 +990,24 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                   type="button"
                   onClick={() => setOpenFaq(expanded ? null : idx)}
                   aria-expanded={expanded}
-                  className="w-full py-5 flex items-center justify-between gap-4 text-left cursor-pointer focus-ring"
+                  className="w-full py-5 flex items-center justify-between gap-4 text-left cursor-pointer focus-ring group"
                 >
-                  <span className="text-base font-bold text-[var(--brand-primary)]">
+                  <span className="text-base font-bold text-[var(--brand-primary)] group-hover:text-[var(--brand-accent-hover)] transition-colors">
                     {item.q}
                   </span>
                   <ChevronDown
-                    className={`w-5 h-5 text-[var(--brand-accent)] shrink-0 transition-transform ${
+                    className={`w-5 h-5 text-[var(--brand-accent)] shrink-0 transition-transform duration-300 ${
                       expanded ? 'rotate-180' : ''
                     }`}
                   />
                 </button>
-                {expanded && (
-                  <p className="pb-5 text-sm text-[var(--text-secondary)] leading-relaxed pr-8">
-                    {item.a}
-                  </p>
-                )}
+                <div className="faq-panel" data-open={expanded ? 'true' : 'false'}>
+                  <div className="faq-panel-inner">
+                    <p className="pb-5 text-sm text-[var(--text-secondary)] leading-relaxed pr-8">
+                      {item.a}
+                    </p>
+                  </div>
+                </div>
               </div>
             );
           })}
@@ -1114,7 +1127,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             </div>
 
             {/* Enquiry Form */}
-            <div className="lg:col-span-7 border-t-2 border-[var(--brand-accent)] shadow-lg bg-white">
+            <div className="lg:col-span-7 border-t-2 border-[var(--brand-accent)] shadow-lg bg-[var(--surface-card)]">
               <EnquiryForm
                 heading="Request a Free Consultation"
                 subheading="Share your business requirement below. Our advisors will respond promptly with document checklists and fee details."
@@ -1123,7 +1136,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           </div>
 
           {/* Embedded Office Map */}
-          <div className="bg-white border border-[var(--surface-border)] border-t-2 border-t-[var(--brand-primary)] overflow-hidden shadow-md">
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] border-t-2 border-t-[var(--brand-primary)] overflow-hidden shadow-md">
             <div className="px-6 py-4 border-b border-[var(--surface-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-2xl font-bold text-[var(--brand-primary)]">
@@ -1181,7 +1194,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           aria-label={lightboxImage.alt}
         >
           <div
-            className="relative max-w-3xl w-full bg-white p-2 border-t-2 border-[var(--brand-accent)]"
+            className="relative max-w-3xl w-full bg-[var(--surface-card)] p-2 border-t-2 border-[var(--brand-accent)]"
             onClick={(e) => e.stopPropagation()}
           >
             <button

@@ -209,7 +209,7 @@ export const AdminCategoriesTab: React.FC<AdminCategoriesTabProps> = ({ onToast 
         >
           <form
             onSubmit={handleSave}
-            className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-2xl my-8 overflow-hidden"
+            className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-2xl my-8 overflow-hidden modal-enter"
           >
             <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
               <h3 className="font-display text-xl font-bold">
@@ -350,7 +350,7 @@ export const AdminCategoriesTab: React.FC<AdminCategoriesTabProps> = ({ onToast 
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6">
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6 modal-enter">
             <h3 className="font-display text-xl font-bold text-[var(--brand-primary)] mb-2">
               Delete Category?
             </h3>

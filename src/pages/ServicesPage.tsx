@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Phone, Search, X } from 'lucide-react';
 import { CategoryId } from '../types';
 import { useAppData } from '../context/AppDataContext';
 import { EnquiryForm } from '../components/EnquiryForm';
@@ -54,18 +54,18 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
           <div aria-hidden="true" className="absolute inset-0 royal-hero-overlay" />
         </div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-18">
-          <div className="flex items-center gap-3 mb-3.5">
+          <div className="flex items-center gap-3 mb-3.5 hero-rise-1">
             <span className="w-10 h-[2px] bg-[var(--brand-accent)]" aria-hidden="true" />
             <p className="eyebrow-gold">Practice Catalog & Fee Schedule</p>
           </div>
           <h1
-            className="font-display font-bold text-white leading-[1.08] mb-4"
+            className="font-display font-bold text-white leading-[1.08] mb-4 hero-rise-2"
             style={{ fontSize: 'clamp(2.3rem, 4.2vw, 3.55rem)' }}
           >
             Our Professional Services ({publicServices.length})
           </h1>
-          <div className="w-20 royal-divider mb-4" aria-hidden="true" />
-          <p className="text-base text-slate-200 max-w-2xl leading-relaxed">
+          <div className="w-20 royal-divider mb-4 hero-line-grow" aria-hidden="true" />
+          <p className="text-base text-slate-200 max-w-2xl leading-relaxed hero-rise-3">
             Explore {publicServices.length} corporate, legal, intellectual property, compliance, tax,
             and advisory services{categories.length > 0 ? ` organized across ${categories.length} specialized divisions.` : '.'}
           </p>
@@ -83,7 +83,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search any service (e.g. Private Limited, GST, FSSAI)..."
-                className="w-full pl-10 pr-9 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring"
+                className="w-full pl-10 pr-9 py-2.5 text-sm border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--text-primary)] focus-ring"
               />
               {search && (
                 <button
@@ -184,7 +184,11 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filtered.map((service, idx) => (
-              <article key={service.id} className="royal-card p-6 sm:p-7 flex flex-col">
+              <article
+                key={service.id}
+                className="royal-card reveal-card p-6 sm:p-7 flex flex-col"
+                style={{ animationDelay: `${Math.min(idx * 35, 280)}ms` }}
+              >
                 <div className="flex items-center justify-between gap-2 font-mono-data text-[11px] mb-2.5">
                   <span className="font-semibold text-[var(--brand-accent-hover)] tracking-wide">
                     {getServiceCode(service.id)} · {String(idx + 1).padStart(2, '0')}
@@ -229,12 +233,16 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                       </div>
                     </>
                   ) : (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[var(--text-muted)]">Indicative Fee</span>
-                      <span className="font-semibold text-[var(--brand-accent-hover)]">
-                        Contact Us for Pricing
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate(`/enquiry?serviceId=${encodeURIComponent(service.id)}`)
+                      }
+                      className="w-full py-2 px-3 inline-flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-[0.06em] bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-[var(--brand-primary-deep)] hover:text-white transition-colors cursor-pointer royal-btn-sheen"
+                    >
+                      <Phone className="w-3.5 h-3.5 shrink-0" />
+                      Contact for Price
+                    </button>
                   )}
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[var(--text-muted)]">Required Documents</span>
@@ -248,7 +256,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate(`/services/${service.slug}`)}
-                    className="py-2.5 px-3 text-xs font-semibold border border-[var(--surface-border)] text-[var(--brand-primary)] hover:border-[var(--brand-primary)] bg-white transition-colors cursor-pointer whitespace-nowrap"
+                    className="py-2.5 px-3 text-xs font-semibold border border-[var(--surface-border)] text-[var(--brand-primary)] hover:border-[var(--brand-accent)] bg-[var(--surface-card)] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Details & Docs
                   </button>
@@ -257,9 +265,9 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                     onClick={() =>
                       onNavigate(`/enquiry?serviceId=${encodeURIComponent(service.id)}`)
                     }
-                    className="py-2.5 px-3 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] transition-colors cursor-pointer whitespace-nowrap"
+                    className="py-2.5 px-3 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] transition-colors cursor-pointer whitespace-nowrap royal-btn-sheen"
                   >
-                    Enquire Now
+                    {service.showPrice ? 'Enquire Now' : 'Get Quote'}
                   </button>
                 </div>
               </article>

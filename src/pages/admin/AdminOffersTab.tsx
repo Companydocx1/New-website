@@ -103,7 +103,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
           const expired = isOfferExpired(offer.validUntil);
           const visiblePublicly = offer.active && !expired;
           return (
-            <div key={offer.id} className="bg-white border border-[var(--surface-border)] flex flex-col">
+            <div key={offer.id} className="bg-[var(--surface-card)] border border-[var(--surface-border)] flex flex-col">
               <div className="relative h-36 bg-[var(--brand-primary)] overflow-hidden">
                 <SafeImage
                   src={offer.imageUrl}
@@ -183,7 +183,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
         >
           <form
             onSubmit={handleSave}
-            className="bg-white border border-[var(--surface-border)] w-full max-w-2xl my-6"
+            className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-2xl my-6"
           >
             <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
               <h3 className="font-display text-xl font-semibold">
@@ -227,7 +227,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
                       serviceName: match?.name || editing.serviceName,
                     });
                   }}
-                  className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white focus-ring"
+                  className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-[var(--surface-card)] focus-ring"
                 >
                   {allServices.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -314,7 +314,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-white rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-[var(--surface-card)] rounded-sm cursor-pointer"
               >
                 Cancel
               </button>
@@ -336,7 +336,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[var(--surface-border)] max-w-md w-full p-6">
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6">
             <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Offer?
             </h3>

@@ -1,106 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Palette, RotateCcw, Save } from 'lucide-react';
+import { Check, Moon, Palette, RotateCcw, Save, Sun } from 'lucide-react';
 import { SiteSettings } from '../../types';
 import { DEFAULT_THEME_PALETTE, ThemePalette, useAppData } from '../../context/AppDataContext';
+import { THEME_PRESETS, ThemePreset, palettesMatch } from '../../lib/themePresets';
 import { isValidHexColor } from '../../lib/utils';
 import { AdminImageField } from './AdminImageField';
 
 interface AdminSettingsTabProps {
   onToast: (msg: string) => void;
 }
-
-const THEME_PRESETS: { name: string; surfaceTheme: SiteSettings['surfaceTheme']; palette: ThemePalette }[] = [
-  {
-    name: 'Royal Sovereign Navy & Gold',
-    surfaceTheme: 'ivory',
-    palette: { ...DEFAULT_THEME_PALETTE },
-  },
-  {
-    name: 'Imperial Burgundy & Champagne',
-    surfaceTheme: 'ivory',
-    palette: {
-      primaryColor: '#360F1D',
-      primaryDeepColor: '#210811',
-      accentColor: '#D6A954',
-      accentHoverColor: '#B5842A',
-      canvasColor: '#FAF7F4',
-      subtleSurfaceColor: '#F1EAE3',
-      cardColor: '#FFFFFF',
-      borderColor: '#E1D4C8',
-      textPrimaryColor: '#230C15',
-      textSecondaryColor: '#543A43',
-      textMutedColor: '#755A63',
-    },
-  },
-  {
-    name: 'Chancery Emerald & Brass',
-    surfaceTheme: 'ivory',
-    palette: {
-      primaryColor: '#0A2E26',
-      primaryDeepColor: '#051D17',
-      accentColor: '#D4A53A',
-      accentHoverColor: '#AE801B',
-      canvasColor: '#F7FAF8',
-      subtleSurfaceColor: '#EBF2EE',
-      cardColor: '#FFFFFF',
-      borderColor: '#CFE0D7',
-      textPrimaryColor: '#0A221C',
-      textSecondaryColor: '#364F48',
-      textMutedColor: '#59706A',
-    },
-  },
-  {
-    name: 'Midnight Obsidian & Gold',
-    surfaceTheme: 'slate',
-    palette: {
-      primaryColor: '#14171F',
-      primaryDeepColor: '#0B0D12',
-      accentColor: '#D9AE4E',
-      accentHoverColor: '#B68928',
-      canvasColor: '#F5F6F8',
-      subtleSurfaceColor: '#E9ECF1',
-      cardColor: '#FFFFFF',
-      borderColor: '#D2D7E0',
-      textPrimaryColor: '#11141A',
-      textSecondaryColor: '#3F4652',
-      textMutedColor: '#666E7C',
-    },
-  },
-  {
-    name: 'Corporate Sapphire & White',
-    surfaceTheme: 'light',
-    palette: {
-      primaryColor: '#0C2D57',
-      primaryDeepColor: '#071B36',
-      accentColor: '#C9972C',
-      accentHoverColor: '#9E7318',
-      canvasColor: '#FFFFFF',
-      subtleSurfaceColor: '#F2F5FA',
-      cardColor: '#FFFFFF',
-      borderColor: '#DCE3EE',
-      textPrimaryColor: '#0D1B2A',
-      textSecondaryColor: '#3B4D63',
-      textMutedColor: '#64748B',
-    },
-  },
-  {
-    name: 'Heritage Plum & Amber',
-    surfaceTheme: 'ivory',
-    palette: {
-      primaryColor: '#2A183D',
-      primaryDeepColor: '#190D26',
-      accentColor: '#DFA94B',
-      accentHoverColor: '#B88326',
-      canvasColor: '#F9F7FB',
-      subtleSurfaceColor: '#EFEAF4',
-      cardColor: '#FFFFFF',
-      borderColor: '#DBD0E5',
-      textPrimaryColor: '#1F112E',
-      textSecondaryColor: '#4B3C5C',
-      textMutedColor: '#6F5F80',
-    },
-  },
-];
 
 const THEME_FIELDS: { key: keyof ThemePalette; label: string; group: 'brand' | 'surfaces' | 'text'; hint: string }[] = [
   { key: 'primaryColor', label: 'Primary Brand Color', group: 'brand', hint: 'Header, primary buttons, headings' },
@@ -157,7 +65,7 @@ export const AdminSettingsTab: React.FC<AdminSettingsTabProps> = ({ onToast }) =
     }
   };
 
-  const applyPreset = (preset: (typeof THEME_PRESETS)[number]) => {
+  const applyPreset = (preset: ThemePreset) => {
     const next: SiteSettings = {
       ...draft,
       ...preset.palette,
@@ -300,29 +208,61 @@ export const AdminSettingsTab: React.FC<AdminSettingsTabProps> = ({ onToast }) =
           </button>
         </div>
 
-        {/* One-Click Presets */}
-        <div className="space-y-2.5">
-          <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--text-muted)]">
-            One-Click Complete Palettes (live preview)
-          </span>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {THEME_PRESETS.map((preset) => (
-              <button
-                key={preset.name}
-                type="button"
-                onClick={() => applyPreset(preset)}
-                className="flex items-center gap-3 px-3 py-2.5 text-left text-xs font-semibold border border-[var(--surface-border)] hover:border-[var(--brand-accent)] bg-[var(--surface-canvas)] text-[var(--text-primary)] cursor-pointer transition-colors"
-              >
-                <span className="inline-flex shrink-0 border border-black/15">
-                  <span className="w-4 h-6" style={{ backgroundColor: preset.palette.primaryDeepColor }} />
-                  <span className="w-4 h-6" style={{ backgroundColor: preset.palette.primaryColor }} />
-                  <span className="w-3 h-6" style={{ backgroundColor: preset.palette.accentColor }} />
-                  <span className="w-3 h-6" style={{ backgroundColor: preset.palette.canvasColor }} />
-                </span>
-                <span className="truncate">{preset.name}</span>
-              </button>
-            ))}
-          </div>
+        {/* One-Click Presets: Light Executive + Dark Luxury */}
+        <div className="space-y-5">
+          {([
+            { key: 'light' as const, label: 'Light Executive Palettes', Icon: Sun },
+            { key: 'dark' as const, label: 'Dark Luxury Suites', Icon: Moon },
+          ]).map(({ key, label, Icon }) => {
+            const list = THEME_PRESETS.filter((p) => p.mode === key);
+            return (
+              <div key={key} className="space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <Icon className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                    {label} ({list.length})
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {list.map((preset) => {
+                    const isActive = palettesMatch(draft, preset.palette);
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => applyPreset(preset)}
+                        className={`relative flex items-center gap-3 px-3.5 py-3 text-left border transition-all cursor-pointer group ${
+                          isActive
+                            ? 'border-[var(--brand-accent)] bg-[var(--surface-subtle)] ring-1 ring-[var(--brand-accent)]'
+                            : 'border-[var(--surface-border)] hover:border-[var(--brand-accent)] bg-[var(--surface-canvas)]'
+                        }`}
+                      >
+                        <span className="inline-flex shrink-0 border border-black/20 overflow-hidden">
+                          <span className="w-3.5 h-9" style={{ backgroundColor: preset.palette.primaryDeepColor }} />
+                          <span className="w-3.5 h-9" style={{ backgroundColor: preset.palette.primaryColor }} />
+                          <span className="w-2.5 h-9" style={{ backgroundColor: preset.palette.accentColor }} />
+                          <span className="w-3.5 h-9" style={{ backgroundColor: preset.palette.canvasColor }} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-xs font-bold text-[var(--text-primary)] truncate">
+                            {preset.name}
+                          </span>
+                          <span className="block text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                            {preset.tagline}
+                          </span>
+                        </span>
+                        {isActive && (
+                          <span className="w-5 h-5 bg-[var(--brand-accent)] text-[var(--brand-primary-deep)] flex items-center justify-center shrink-0">
+                            <Check className="w-3 h-3" strokeWidth={2.8} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         {/* All 11 Theme Color Tokens */}

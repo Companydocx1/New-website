@@ -73,7 +73,7 @@ export const AdminDocumentsTab: React.FC<AdminDocumentsTabProps> = ({ onToast })
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-4 bg-white border border-[var(--surface-border)]">
+        <div className="lg:col-span-4 bg-[var(--surface-card)] border border-[var(--surface-border)]">
           <div className="p-3 border-b border-[var(--surface-border)] relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-6 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -107,7 +107,7 @@ export const AdminDocumentsTab: React.FC<AdminDocumentsTabProps> = ({ onToast })
         </div>
 
         {activeService && (
-          <div className="lg:col-span-8 bg-white border border-[var(--surface-border)] p-6 space-y-5">
+          <div className="lg:col-span-8 bg-[var(--surface-card)] border border-[var(--surface-border)] p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--surface-border)]">
               <div>
                 <p className="text-[11px] font-medium text-[var(--brand-accent)] uppercase tracking-wider">

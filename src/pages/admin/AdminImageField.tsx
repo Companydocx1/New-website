@@ -58,7 +58,7 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
               }
             }}
             placeholder="Paste image URL or upload from device"
-            className="w-full px-3 py-2 text-xs border border-[var(--surface-border)] rounded-sm bg-white text-slate-900 focus-ring"
+            className="w-full px-3 py-2 text-xs border border-[var(--surface-border)] rounded-sm bg-[var(--surface-card)] text-slate-900 focus-ring"
           />
 
           <div className="flex flex-wrap items-center gap-2">
@@ -86,7 +86,7 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
                   if (e.target.value) onChange(e.target.value);
                 }}
                 aria-label="Choose preset corporate image"
-                className="px-2.5 py-1.5 text-xs border border-[var(--surface-border)] bg-white text-slate-700 rounded-sm focus-ring"
+                className="px-2.5 py-1.5 text-xs border border-[var(--surface-border)] bg-[var(--surface-card)] text-slate-700 rounded-sm focus-ring"
               >
                 <option value="">Choose library photo...</option>
                 {IMAGE_PRESET_OPTIONS.map((p) => (

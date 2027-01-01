@@ -14,13 +14,12 @@ import { EnquiryPage } from './pages/EnquiryPage';
 import { AdminPage } from './pages/AdminPage';
 import { buildWhatsAppUrl } from './lib/utils';
 
-const VALID_CATEGORIES = new Set<string>(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
-
 function parseRoute(pathname: string, search: string): RouteState {
   const cleanPath = (pathname || '/').replace(/\/+$/, '') || '/';
   const params = new URLSearchParams(search || '');
   const catParam = params.get('category')?.toUpperCase();
-  const category = catParam && VALID_CATEGORIES.has(catParam) ? (catParam as CategoryId) : undefined;
+  const category =
+    catParam && /^[A-Z0-9_-]{1,24}$/.test(catParam) ? (catParam as CategoryId) : undefined;
   const query = params.get('q') || undefined;
   const serviceId = params.get('serviceId') || undefined;
 
@@ -65,7 +64,10 @@ function AppShell() {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--text-primary)]">
       <Header route={route} onNavigate={navigate} />
-      <main className="flex-1">
+      <main
+        key={`${route.page}-${route.page === 'service-detail' ? route.slug : ''}`}
+        className="flex-1 page-enter"
+      >
         {route.page === 'home' && <HomePage onNavigate={navigate} />}
         {route.page === 'about' && <AboutPage onNavigate={navigate} />}
         {route.page === 'services' && (

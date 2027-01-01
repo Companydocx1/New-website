@@ -111,7 +111,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          <div className="lg:col-span-6 border border-[var(--surface-border)] border-t-2 border-t-[var(--brand-accent)] bg-white p-2 shadow-lg">
+          <div className="lg:col-span-6 border border-[var(--surface-border)] border-t-2 border-t-[var(--brand-accent)] bg-[var(--surface-card)] p-2 shadow-lg">
             <div className="aspect-[4/3] w-full overflow-hidden bg-[var(--surface-subtle)]">
               <SafeImage
                 src={ASSET_IMAGES.corporate}
@@ -127,7 +127,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
       <section className="border-y border-[var(--surface-border)] bg-[var(--surface-subtle)] py-16 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-[var(--surface-border)] border border-[var(--surface-border)] border-t-2 border-t-[var(--brand-accent)] shadow-sm">
-            <div className="bg-white p-8">
+            <div className="bg-[var(--surface-card)] p-8">
               <Target className="w-6 h-6 text-[var(--brand-accent)] mb-4" strokeWidth={1.7} />
               <h3 className="font-display text-2xl font-semibold text-[var(--brand-primary)] mb-3">
                 Our Mission
@@ -137,7 +137,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
               </p>
             </div>
 
-            <div className="bg-white p-8">
+            <div className="bg-[var(--surface-card)] p-8">
               <Eye className="w-6 h-6 text-[var(--brand-accent)] mb-4" strokeWidth={1.6} />
               <h3 className="font-display text-2xl font-semibold text-[var(--brand-primary)] mb-3">
                 Our Vision
@@ -147,7 +147,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
               </p>
             </div>
 
-            <div className="bg-white p-8">
+            <div className="bg-[var(--surface-card)] p-8">
               <Scale className="w-6 h-6 text-[var(--brand-accent)] mb-4" strokeWidth={1.6} />
               <h3 className="font-display text-2xl font-semibold text-[var(--brand-primary)] mb-3">
                 Our Values
@@ -283,7 +283,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
             )}
           </div>
 
-          <div className="lg:col-span-5 bg-white border border-[var(--surface-border)] p-6">
+          <div className="lg:col-span-5 bg-[var(--surface-card)] border border-[var(--surface-border)] p-6">
             <p className="eyebrow mb-1.5">Printable Reference</p>
             <h4 className="font-display text-2xl font-semibold text-[var(--brand-primary)] mb-2">
               Service Directory Poster
@@ -315,7 +315,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
           aria-label={`${settings.firmName} Services Poster`}
         >
           <div
-            className="relative max-w-3xl w-full max-h-[92vh] overflow-auto bg-white p-2"
+            className="relative max-w-3xl w-full max-h-[92vh] overflow-auto bg-[var(--surface-card)] p-2"
             onClick={(e) => e.stopPropagation()}
           >
             <button
