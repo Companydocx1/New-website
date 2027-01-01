@@ -250,18 +250,21 @@ export async function onRequest(context: CFContext): Promise<Response> {
 
   try {
     // Health endpoint works even before KV is bound so deploy checks diagnose setup cleanly
-    if (method === 'GET' && subPath === '/health') {
-      return jsonResponse(
-        {
-          ok: true,
-          status: 'healthy',
-          runtime: 'cloudflare-pages-functions',
-          mode: 'production',
-          kvBound: Boolean(env.COMPANYDOCX_STORE),
-        },
-        200,
-        false,
-      );
+    if ((method === 'GET' || method === 'HEAD') && subPath === '/health') {
+      const payload = {
+        ok: true,
+        status: 'healthy',
+        runtime: 'cloudflare-workers',
+        mode: 'production',
+        kvBound: Boolean(env.COMPANYDOCX_STORE),
+        envPasswordConfigured: isEnvPasswordConfigured(env),
+        sessionSigning:
+          (env.SESSION_SECRET || '').trim().length >= 16 ? 'hmac-signed' : 'kv-sha256',
+      };
+      if (method === 'HEAD') {
+        return new Response(null, { status: 200, headers: securityHeaders(false) });
+      }
+      return jsonResponse(payload, 200, false);
     }
 
     const kv = env.COMPANYDOCX_STORE;
@@ -269,16 +272,13 @@ export async function onRequest(context: CFContext): Promise<Response> {
       return jsonResponse(
         {
           error:
-            'Cloudflare KV binding "COMPANYDOCX_STORE" is not configured yet. Bind a KV namespace named COMPANYDOCX_STORE in Cloudflare Pages → Settings → Bindings, then redeploy.',
+            'Cloudflare KV binding "COMPANYDOCX_STORE" is not configured yet. Create a KV namespace in Cloudflare, add its [[kv_namespaces]] binding in wrangler.toml (or Dashboard → Settings → Bindings), and redeploy.',
           code: 'KV_NOT_BOUND',
         },
         503,
         isSensitive,
       );
     }
-
-    // Seed initial 10 categories & 70 services once on first request
-    await ensureInitialCatalogSeeded(kv);
 
     // --- Authentication Routes ---
     if (method === 'GET' && subPath === '/auth/status') {
@@ -611,10 +611,11 @@ export async function onRequest(context: CFContext): Promise<Response> {
 
     // --- Public Non-PII Data & Enquiry Intake ---
     if (method === 'GET' && subPath === '/public/data') {
-      const [settings, categories, services, offers, clients, reviews] = await Promise.all([
+      const seedResult = await ensureInitialCatalogSeeded(kv);
+      const [settings, categoriesRaw, servicesRaw, offers, clients, reviews] = await Promise.all([
         kvGetJson<StoredRecord>(kv, KV_KEYS.settings),
-        getRecordMap(kv, KV_KEYS.categories),
-        getRecordMap(kv, KV_KEYS.services),
+        seedResult.categories ? Promise.resolve(seedResult.categories) : getRecordMap(kv, KV_KEYS.categories),
+        seedResult.services ? Promise.resolve(seedResult.services) : getRecordMap(kv, KV_KEYS.services),
         getRecordMap(kv, KV_KEYS.offers),
         getRecordMap(kv, KV_KEYS.clients),
         getRecordMap(kv, KV_KEYS.reviews),
@@ -623,10 +624,10 @@ export async function onRequest(context: CFContext): Promise<Response> {
       return jsonResponse(
         {
           settings: settings || null,
-          categories: Object.values(categories).sort(
+          categories: Object.values(categoriesRaw).sort(
             (a, b) => (Number(a.sortOrder) || 99) - (Number(b.sortOrder) || 99),
           ),
-          services: Object.values(services).filter((s) => s.deleted !== true),
+          services: Object.values(servicesRaw).filter((s) => s.deleted !== true),
           offers: Object.values(offers).filter((o) => o.deleted !== true),
           clients: Object.values(clients).filter((c) => c.deleted !== true),
           reviews: Object.values(reviews).filter((r) => r.deleted !== true),
@@ -670,17 +671,20 @@ export async function onRequest(context: CFContext): Promise<Response> {
       const adminPath = subPath.slice('/admin'.length);
 
       if (method === 'GET' && adminPath === '/data') {
-        const [settings, categories, services, offers, clients, reviews, enquiries, activeSessions] =
+        const seedResult = await ensureInitialCatalogSeeded(kv);
+        const [settings, categoriesRaw, servicesRaw, offers, clients, reviews, enquiries, activeSessions] =
           await Promise.all([
             kvGetJson<StoredRecord>(kv, KV_KEYS.settings),
-            getRecordMap(kv, KV_KEYS.categories),
-            getRecordMap(kv, KV_KEYS.services),
+            seedResult.categories ? Promise.resolve(seedResult.categories) : getRecordMap(kv, KV_KEYS.categories),
+            seedResult.services ? Promise.resolve(seedResult.services) : getRecordMap(kv, KV_KEYS.services),
             getRecordMap(kv, KV_KEYS.offers),
             getRecordMap(kv, KV_KEYS.clients),
             getRecordMap(kv, KV_KEYS.reviews),
             getRecordMap(kv, KV_KEYS.enquiries),
             countActiveSessions(kv),
           ]);
+        const categories = categoriesRaw;
+        const services = servicesRaw;
 
         const sortedEnquiries = Object.values(enquiries).sort((a, b) =>
           String(b.submittedAtIso || '').localeCompare(String(a.submittedAtIso || '')),
@@ -893,9 +897,16 @@ export async function onRequest(context: CFContext): Promise<Response> {
     return jsonResponse({ error: 'API route not found.' }, 404, isSensitive);
   } catch (err) {
     console.error('Cloudflare API error:', err);
+    const message = err instanceof Error ? err.message : String(err);
+    const isKvError = /kv|namespace|limit|quota|put\(/i.test(message);
     return jsonResponse(
-      { error: 'An unexpected server error occurred. Please try again.' },
-      500,
+      {
+        error: isKvError
+          ? 'Storage write error in Cloudflare KV. Please verify the COMPANYDOCX_STORE binding and daily KV quota, then try again.'
+          : 'An unexpected server error occurred. Please try again.',
+        code: isKvError ? 'KV_ERROR' : 'INTERNAL_ERROR',
+      },
+      isKvError ? 503 : 500,
       isSensitive,
     );
   }

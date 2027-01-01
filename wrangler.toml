@@ -8,8 +8,10 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api", "/api/*"]
 
-# Bind your Cloudflare KV namespace in Dashboard -> Settings -> Bindings
-# (or uncomment and replace the placeholder ID below before running `wrangler deploy`):
+# IMPORTANT FOR `npx wrangler deploy`:
+# Wrangler treats this file as the source of truth during deployment.
+# If you create a KV namespace in Cloudflare Dashboard, uncomment the block below
+# and paste your real namespace ID so deploys never clear the binding:
 #
 # [[kv_namespaces]]
 # binding = "COMPANYDOCX_STORE"
@@ -19,4 +21,4 @@ run_worker_first = ["/api", "/api/*"]
 # - ADMIN_PASSWORD   (optional; if unset, /admin shows the one-time setup form)
 # - ADMIN_USERNAME   (optional; defaults to "Companydocx")
 # - ADMIN_EMAIL      (optional; defaults to "admin@companydocx.com")
-# - SESSION_SECRET   (recommended; strong random 32+ char secret for session HMAC)
+# - SESSION_SECRET   (recommended; strong random 32+ char secret for instant multi-region HMAC sessions)

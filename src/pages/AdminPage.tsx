@@ -124,7 +124,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
     isAdmin,
     authError,
     authNotice,
+    backendError,
+    backendErrorCode,
     clearAuthMessages,
+    refreshAuthStatus,
+    refreshPublicData,
     setupAdminAccount,
     signInAdminWithCredentials,
     signInAdminWithGoogle,
@@ -273,6 +277,28 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
                 ? `Create your secure administrator password for ${settings.firmName}. This setup permanently locks once saved.`
                 : `Authorized access only. Manage categories, services, pricing, website theme colours, and confidential enquiries.`}
             </p>
+
+            {backendError && (
+              <div
+                role="alert"
+                className="mb-4 p-3.5 text-xs text-amber-950 bg-amber-50 border border-amber-300 leading-relaxed space-y-2"
+              >
+                <p className="font-bold uppercase tracking-[0.06em] text-amber-900">
+                  Backend Setup Required ({backendErrorCode || 'CONNECTION_ERROR'})
+                </p>
+                <p>{backendError}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void refreshAuthStatus();
+                    void refreshPublicData();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.06em] bg-amber-900 text-white hover:bg-amber-800 cursor-pointer"
+                >
+                  Retry Connection
+                </button>
+              </div>
+            )}
 
             {displayError && (
               <div
@@ -466,8 +492,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
             <div className="mt-6 pt-4 border-t border-[var(--surface-border)] flex items-center gap-2.5 text-[11px] text-[var(--text-muted)] leading-relaxed">
               <ShieldCheck className="w-4 h-4 text-[var(--brand-accent)] shrink-0" />
               <span>
-                Verified server-side with salted scrypt hashing, lockout protection, and revocable
-                in-memory sessions.
+                Verified server-side with salted password hashing, lockout protection, and
+                revocable Bearer sessions.
               </span>
             </div>
           </div>

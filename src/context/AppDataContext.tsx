@@ -141,6 +141,8 @@ interface AppDataContextValue {
   isAdmin: boolean;
   authError: string | null;
   authNotice: string | null;
+  backendError: string | null;
+  backendErrorCode: string | null;
   clearAuthMessages: () => void;
   refreshAuthStatus: () => Promise<void>;
   setupAdminAccount: (username: string, email: string, password: string) => Promise<boolean>;
@@ -280,6 +282,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [activeSessionsCount, setActiveSessionsCount] = useState<number>(1);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [backendError, setBackendError] = useState<string | null>(null);
+  const [backendErrorCode, setBackendErrorCode] = useState<string | null>(null);
 
   const isAdmin = Boolean(adminSession && sessionTokenRef.current);
 
@@ -338,8 +342,26 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const refreshAuthStatus = useCallback(async () => {
     try {
       const res = await fetch('/api/auth/status');
-      if (!res.ok) return;
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('application/json')) {
+        setBackendError(
+          'Backend API returned HTML instead of JSON. Ensure Cloudflare is deploying with wrangler.toml (main = "worker.ts") and npx wrangler deploy.',
+        );
+        setBackendErrorCode('API_NOT_JSON');
+        return;
+      }
       const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        setBackendError(
+          typeof data.error === 'string'
+            ? data.error
+            : `Backend service unavailable (HTTP ${res.status}).`,
+        );
+        setBackendErrorCode(typeof data.code === 'string' ? data.code : `HTTP_${res.status}`);
+        return;
+      }
+      setBackendError(null);
+      setBackendErrorCode(null);
       setAuthStatus({
         setupRequired: Boolean(data.setupRequired),
         envConfigured: Boolean(data.envConfigured),
@@ -347,6 +369,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         adminEmail:
           typeof data.adminEmail === 'string' ? data.adminEmail : 'admin@companydocx.com',
       });
+    } catch {
+      setBackendError('Unable to reach the backend API (/api/auth/status). Please try again.');
+      setBackendErrorCode('NETWORK_ERROR');
     } finally {
       setAuthReady(true);
     }
@@ -356,8 +381,17 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setLoadingPublic(true);
     try {
       const res = await fetch('/api/public/data');
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('application/json')) {
+        setBackendError((prev) =>
+          prev ||
+          'Backend API returned HTML instead of JSON. Ensure Cloudflare is deploying with wrangler.toml (main = "worker.ts") and npx wrangler deploy.',
+        );
+        setBackendErrorCode((prev) => prev || 'API_NOT_JSON');
+        return;
+      }
+      const data = await parseJsonSafe(res);
       if (res.ok) {
-        const data = await parseJsonSafe(res);
         if (data.settings && typeof data.settings === 'object') {
           setSettings(normalizeSettings(data.settings as Partial<SiteSettings>));
         }
@@ -366,6 +400,13 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (Array.isArray(data.offers)) setServerOffers(data.offers as OfferItem[]);
         if (Array.isArray(data.clients)) setServerClients(data.clients as ClientItem[]);
         if (Array.isArray(data.reviews)) setServerReviews(data.reviews as ReviewItem[]);
+      } else {
+        setBackendError(
+          typeof data.error === 'string'
+            ? data.error
+            : `Could not load website data (HTTP ${res.status}).`,
+        );
+        setBackendErrorCode(typeof data.code === 'string' ? data.code : `HTTP_${res.status}`);
       }
     } catch {
       // Keep neutral fallback settings if server is momentarily unreachable
@@ -1039,6 +1080,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         isAdmin,
         authError,
         authNotice,
+        backendError,
+        backendErrorCode,
         clearAuthMessages,
         refreshAuthStatus,
         setupAdminAccount,

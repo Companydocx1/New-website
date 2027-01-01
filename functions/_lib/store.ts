@@ -119,7 +119,8 @@ const ENQUIRY_RL_TTL_SECONDS = 12 * 60;
 export async function kvGetJson<T>(kv: KVNamespace, key: string): Promise<T | null> {
   try {
     return await kv.get<T>(key, { type: 'json' });
-  } catch {
+  } catch (err) {
+    console.error('KV read failed for key:', key, err);
     return null;
   }
 }
@@ -146,26 +147,68 @@ export async function getRecordMap(
   return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
 }
 
-export async function ensureInitialCatalogSeeded(kv: KVNamespace): Promise<void> {
-  const meta = await kvGetJson<StoreMeta>(kv, KV_KEYS.meta);
-  if (meta?.catalogSeeded) return;
+// Per-isolate seed guard prevents duplicate KV writes during concurrent cold-start requests
+let seedVerifiedInIsolate = false;
+let seedInFlight: Promise<{
+  seededNow: boolean;
+  categories?: Record<string, StoredRecord>;
+  services?: Record<string, StoredRecord>;
+}> | null = null;
 
-  const [existingCats, existingServices] = await Promise.all([
-    getRecordMap(kv, KV_KEYS.categories),
-    getRecordMap(kv, KV_KEYS.services),
-  ]);
+export async function ensureInitialCatalogSeeded(kv: KVNamespace): Promise<{
+  seededNow: boolean;
+  categories?: Record<string, StoredRecord>;
+  services?: Record<string, StoredRecord>;
+}> {
+  if (seedVerifiedInIsolate) return { seededNow: false };
+  if (seedInFlight) return seedInFlight;
 
-  if (Object.keys(existingCats).length > 0 || Object.keys(existingServices).length > 0) {
-    await kvPutJson(kv, KV_KEYS.meta, { version: 1, catalogSeeded: true });
-    return;
+  seedInFlight = (async () => {
+    const meta = await kvGetJson<StoreMeta>(kv, KV_KEYS.meta);
+    if (meta?.catalogSeeded) {
+      seedVerifiedInIsolate = true;
+      return { seededNow: false };
+    }
+
+    const [existingCats, existingServices] = await Promise.all([
+      getRecordMap(kv, KV_KEYS.categories),
+      getRecordMap(kv, KV_KEYS.services),
+    ]);
+
+    if (Object.keys(existingCats).length > 0 || Object.keys(existingServices).length > 0) {
+      try {
+        await kvPutJson(kv, KV_KEYS.meta, { version: 1, catalogSeeded: true });
+      } catch (err) {
+        console.error('Could not mark catalogSeeded meta:', err);
+      }
+      seedVerifiedInIsolate = true;
+      return {
+        seededNow: false,
+        categories: existingCats,
+        services: existingServices,
+      };
+    }
+
+    const { categories, services } = buildSeedCatalogRecords();
+    await Promise.all([
+      kvPutJson(kv, KV_KEYS.categories, categories),
+      kvPutJson(kv, KV_KEYS.services, services),
+      kvPutJson(kv, KV_KEYS.meta, { version: 1, catalogSeeded: true }),
+    ]);
+    seedVerifiedInIsolate = true;
+    return { seededNow: true, categories, services };
+  })();
+
+  try {
+    return await seedInFlight;
+  } finally {
+    seedInFlight = null;
   }
+}
 
-  const { categories, services } = buildSeedCatalogRecords();
-  await Promise.all([
-    kvPutJson(kv, KV_KEYS.categories, categories),
-    kvPutJson(kv, KV_KEYS.services, services),
-    kvPutJson(kv, KV_KEYS.meta, { version: 1, catalogSeeded: true }),
-  ]);
+export function resetIsolateSeedCache(): void {
+  seedVerifiedInIsolate = false;
+  seedInFlight = null;
 }
 
 // --- Admin Config Helpers ---
@@ -222,25 +265,61 @@ export function getAuthorizedAdminEmails(
   return allowed;
 }
 
-// --- Session Secret & KV-Backed Sessions ---
-let isolateSecretCache: string | null = null;
+// --- Session Helpers ---
+// Avoids mutable KV secret races:
+// - When env.SESSION_SECRET (>= 16 chars) is set: issues HMAC-signed tokens verified
+//   instantaneously across all edge POPs with KV-backed revocation checks.
+// - Otherwise: stores deterministic SHA-256 hashes of 256-bit CSPRNG tokens in KV
+//   plus a bounded isolate write-through cache to eliminate immediate post-login 401s.
 
-async function getSessionSecret(env: CFEnv, kv: KVNamespace): Promise<string> {
-  const envSecret = (env.SESSION_SECRET || '').trim();
-  if (envSecret.length >= 16) return envSecret;
+const REVOKED_BEFORE_KEY = 'companydocx:sessions-revoked-before';
+const REVOKED_SESSION_PREFIX = 'companydocx:revoked:';
+const RECENT_SESSION_CACHE_MAX = 64;
+const recentSessionsCache = new Map<string, InternalSessionRecord>();
 
-  if (isolateSecretCache) return isolateSecretCache;
+function getEnvSessionSecret(env: CFEnv): string | null {
+  const raw = (env.SESSION_SECRET || '').trim();
+  return raw.length >= 16 ? raw : null;
+}
 
-  const stored = await kv.get(KV_KEYS.sessionSecret);
-  if (stored && stored.trim().length >= 32) {
-    isolateSecretCache = stored.trim();
-    return isolateSecretCache;
+function encodeBase64UrlJson(obj: unknown): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeBase64UrlJson<T>(segment: string): T | null {
+  try {
+    const base64 = segment.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const binary = atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes)) as T;
+  } catch {
+    return null;
   }
+}
 
-  const generated = generateRandomHex(32);
-  await kv.put(KV_KEYS.sessionSecret, generated);
-  isolateSecretCache = generated;
-  return generated;
+async function computeTokenHash(env: CFEnv, rawToken: string): Promise<string> {
+  const envSecret = getEnvSessionSecret(env);
+  if (envSecret) {
+    return hmacSha256Hex(envSecret, rawToken);
+  }
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawToken));
+  const bytes = new Uint8Array(digest);
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, '0');
+  return out;
+}
+
+function rememberSession(tokenHash: string, record: InternalSessionRecord): void {
+  if (recentSessionsCache.size >= RECENT_SESSION_CACHE_MAX) {
+    const firstKey = recentSessionsCache.keys().next().value;
+    if (firstKey) recentSessionsCache.delete(firstKey);
+  }
+  recentSessionsCache.set(tokenHash, record);
 }
 
 function toPublicSession(record: InternalSessionRecord): AdminSessionUser {
@@ -261,27 +340,6 @@ async function getSessionIndex(kv: KVNamespace): Promise<string[]> {
   return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : [];
 }
 
-async function pruneSessionIndex(kv: KVNamespace): Promise<string[]> {
-  const index = await getSessionIndex(kv);
-  if (index.length === 0) return [];
-  const now = Date.now();
-  const checks = await Promise.all(
-    index.map(async (hash) => {
-      const rec = await kvGetJson<InternalSessionRecord>(kv, `${KV_KEYS.sessionPrefix}${hash}`);
-      if (!rec || now >= rec.expiresMs || now - rec.lastSeenMs >= SESSION_IDLE_MS) {
-        if (rec) await kv.delete(`${KV_KEYS.sessionPrefix}${hash}`);
-        return null;
-      }
-      return hash;
-    }),
-  );
-  const alive = checks.filter((h): h is string => h !== null);
-  if (alive.length !== index.length) {
-    await kvPutJson(kv, KV_KEYS.sessionIndex, alive);
-  }
-  return alive;
-}
-
 export async function createAdminSession(
   env: CFEnv,
   kv: KVNamespace,
@@ -291,16 +349,33 @@ export async function createAdminSession(
     authSource: 'env' | 'store' | 'google';
   },
 ): Promise<{ token: string; session: AdminSessionUser }> {
-  const secret = await getSessionSecret(env, kv);
-  const rawToken = generateRandomToken(32);
-  const tokenHash = await hmacSha256Hex(secret, rawToken);
   const now = Date.now();
   const expiresMs = now + SESSION_ABSOLUTE_MS;
   const idleExpiresMs = Math.min(expiresMs, now + SESSION_IDLE_MS);
+  const sessionId = generateRandomHex(8);
+  const envSecret = getEnvSessionSecret(env);
 
+  let rawToken: string;
+  if (envSecret) {
+    const payload = {
+      sid: sessionId,
+      u: params.username,
+      e: params.email,
+      src: params.authSource,
+      iat: now,
+      exp: expiresMs,
+    };
+    const encoded = encodeBase64UrlJson(payload);
+    const sig = await hmacSha256Hex(envSecret, `cdx1.${encoded}`);
+    rawToken = `cdx1.${encoded}.${sig}`;
+  } else {
+    rawToken = generateRandomToken(32);
+  }
+
+  const tokenHash = await computeTokenHash(env, rawToken);
   const record: InternalSessionRecord = {
     tokenHash,
-    sessionId: generateRandomHex(8),
+    sessionId,
     username: params.username,
     email: params.email,
     role: 'admin',
@@ -313,8 +388,11 @@ export async function createAdminSession(
     expiresMs,
   };
 
-  const aliveIndex = await pruneSessionIndex(kv);
-  const nextIndex = aliveIndex.includes(tokenHash) ? aliveIndex : [...aliveIndex, tokenHash];
+  rememberSession(tokenHash, record);
+
+  const index = await getSessionIndex(kv);
+  const trimmedIndex = index.slice(-24);
+  const nextIndex = trimmedIndex.includes(tokenHash) ? trimmedIndex : [...trimmedIndex, tokenHash];
 
   await Promise.all([
     kvPutJson(kv, `${KV_KEYS.sessionPrefix}${tokenHash}`, record, SESSION_TTL_SECONDS),
@@ -328,7 +406,7 @@ export function extractBearerToken(request: Request): string | null {
   const header = request.headers.get('authorization');
   if (!header || !header.startsWith('Bearer ')) return null;
   const token = header.slice('Bearer '.length).trim();
-  if (!token || token.length < 20 || token.length > 256) return null;
+  if (!token || token.length < 20 || token.length > 1024) return null;
   return token;
 }
 
@@ -338,15 +416,66 @@ export async function verifyAdminSessionToken(
   rawToken: string | null,
 ): Promise<AdminSessionUser | null> {
   if (!rawToken) return null;
-  const secret = await getSessionSecret(env, kv);
-  const tokenHash = await hmacSha256Hex(secret, rawToken);
+  const now = Date.now();
+  const envSecret = getEnvSessionSecret(env);
+
+  // Fast path: stateless HMAC-verified token + KV revocation check (immune to KV replication lag)
+  if (envSecret && rawToken.startsWith('cdx1.')) {
+    const parts = rawToken.split('.');
+    if (parts.length !== 3) return null;
+    const expectedSig = await hmacSha256Hex(envSecret, `cdx1.${parts[1]}`);
+    if (parts[2].length !== expectedSig.length) return null;
+    let diff = 0;
+    for (let i = 0; i < parts[2].length; i++) diff |= parts[2].charCodeAt(i) ^ expectedSig.charCodeAt(i);
+    if (diff !== 0) return null;
+
+    const payload = decodeBase64UrlJson<{
+      sid: string;
+      u: string;
+      e: string;
+      src: 'env' | 'store' | 'google';
+      iat: number;
+      exp: number;
+    }>(parts[1]);
+    if (!payload || !payload.sid || typeof payload.exp !== 'number' || now >= payload.exp) {
+      return null;
+    }
+
+    const [revokedFlag, revokedBeforeRaw] = await Promise.all([
+      kv.get(`${REVOKED_SESSION_PREFIX}${payload.sid}`),
+      kv.get(REVOKED_BEFORE_KEY),
+    ]);
+    if (revokedFlag) return null;
+    const revokedBefore = Number(revokedBeforeRaw || '0');
+    if (Number.isFinite(revokedBefore) && revokedBefore > 0 && payload.iat <= revokedBefore) {
+      return null;
+    }
+
+    const idleExpiresMs = Math.min(payload.exp, now + SESSION_IDLE_MS);
+    return {
+      sessionId: payload.sid,
+      username: payload.u,
+      email: payload.e,
+      role: 'admin',
+      authSource: payload.src,
+      createdAt: new Date(payload.iat).toISOString(),
+      expiresAt: new Date(payload.exp).toISOString(),
+      idleExpiresAt: new Date(idleExpiresMs).toISOString(),
+    };
+  }
+
+  // Deterministic SHA-256 KV session lookup (with bounded isolate write-through cache)
+  const tokenHash = await computeTokenHash(env, rawToken);
   const key = `${KV_KEYS.sessionPrefix}${tokenHash}`;
-  const record = await kvGetJson<InternalSessionRecord>(kv, key);
+  let record = await kvGetJson<InternalSessionRecord>(kv, key);
+  if (!record) {
+    record = recentSessionsCache.get(tokenHash) || null;
+  }
   if (!record) return null;
 
-  const now = Date.now();
   if (now >= record.expiresMs || now - record.lastSeenMs >= SESSION_IDLE_MS) {
-    await kv.delete(key);
+    recentSessionsCache.delete(tokenHash);
+    await kv.delete(key).catch(() => undefined);
     return null;
   }
 
@@ -354,8 +483,9 @@ export async function verifyAdminSessionToken(
     record.lastSeenMs = now;
     const nextIdle = Math.min(record.expiresMs, now + SESSION_IDLE_MS);
     record.idleExpiresAt = new Date(nextIdle).toISOString();
+    rememberSession(tokenHash, record);
     const remainingSec = Math.max(60, Math.floor((record.expiresMs - now) / 1000));
-    await kvPutJson(kv, key, record, remainingSec);
+    await kvPutJson(kv, key, record, remainingSec).catch(() => undefined);
   }
 
   return toPublicSession(record);
@@ -367,16 +497,23 @@ export async function revokeSessionToken(
   rawToken: string | null,
 ): Promise<void> {
   if (!rawToken) return;
-  const secret = await getSessionSecret(env, kv);
-  const tokenHash = await hmacSha256Hex(secret, rawToken);
+  const tokenHash = await computeTokenHash(env, rawToken);
+  recentSessionsCache.delete(tokenHash);
+
+  const tasks: Array<Promise<unknown>> = [kv.delete(`${KV_KEYS.sessionPrefix}${tokenHash}`)];
+  if (rawToken.startsWith('cdx1.')) {
+    const parts = rawToken.split('.');
+    const payload = parts.length === 3 ? decodeBase64UrlJson<{ sid?: string }>(parts[1]) : null;
+    if (payload?.sid) {
+      tasks.push(kv.put(`${REVOKED_SESSION_PREFIX}${payload.sid}`, '1', { expirationTtl: SESSION_TTL_SECONDS }));
+    }
+  }
   const index = await getSessionIndex(kv);
   const nextIndex = index.filter((h) => h !== tokenHash);
-  await Promise.all([
-    kv.delete(`${KV_KEYS.sessionPrefix}${tokenHash}`),
-    nextIndex.length !== index.length
-      ? kvPutJson(kv, KV_KEYS.sessionIndex, nextIndex)
-      : Promise.resolve(),
-  ]);
+  if (nextIndex.length !== index.length) {
+    tasks.push(kvPutJson(kv, KV_KEYS.sessionIndex, nextIndex));
+  }
+  await Promise.all(tasks);
 }
 
 export async function revokeAllSessionsExcept(
@@ -384,25 +521,32 @@ export async function revokeAllSessionsExcept(
   kv: KVNamespace,
   keepRawToken?: string | null,
 ): Promise<number> {
-  const secret = await getSessionSecret(env, kv);
-  const keepHash = keepRawToken ? await hmacSha256Hex(secret, keepRawToken) : null;
+  const keepHash = keepRawToken ? await computeTokenHash(env, keepRawToken) : null;
+  const keepRecord = keepHash ? recentSessionsCache.get(keepHash) : undefined;
+  recentSessionsCache.clear();
+  if (keepHash && keepRecord) recentSessionsCache.set(keepHash, keepRecord);
+
   const index = await getSessionIndex(kv);
   let removed = 0;
-  const deleteTasks: Array<Promise<void>> = [];
+  const tasks: Array<Promise<unknown>> = [];
   for (const hash of index) {
     if (hash !== keepHash) {
-      deleteTasks.push(kv.delete(`${KV_KEYS.sessionPrefix}${hash}`));
+      tasks.push(kv.delete(`${KV_KEYS.sessionPrefix}${hash}`));
       removed += 1;
     }
   }
+  if (!keepRawToken) {
+    tasks.push(kv.put(REVOKED_BEFORE_KEY, String(Date.now()), { expirationTtl: SESSION_TTL_SECONDS }));
+  }
   const nextIndex = keepHash && index.includes(keepHash) ? [keepHash] : [];
-  await Promise.all([...deleteTasks, kvPutJson(kv, KV_KEYS.sessionIndex, nextIndex)]);
+  tasks.push(kvPutJson(kv, KV_KEYS.sessionIndex, nextIndex));
+  await Promise.all(tasks);
   return removed;
 }
 
 export async function countActiveSessions(kv: KVNamespace): Promise<number> {
-  const alive = await pruneSessionIndex(kv);
-  return alive.length;
+  const index = await getSessionIndex(kv);
+  return Math.max(1, index.length);
 }
 
 // --- Rate Limiting Helpers ---
@@ -453,30 +597,34 @@ export async function recordLoginFailure(
   const keys = getLoginRateKeys(request, identifier);
   await Promise.all(
     keys.map(async (key) => {
-      const current = await kvGetJson<RateLimitBucket>(kv, key);
-      if (!current || current.resetAt <= now) {
-        await kvPutJson(
-          kv,
-          key,
-          { count: 1, resetAt: now + LOGIN_WINDOW_MS, lockedUntil: 0 },
-          LOGIN_RL_TTL_SECONDS,
-        );
-        return;
+      try {
+        const current = await kvGetJson<RateLimitBucket>(kv, key);
+        if (!current || current.resetAt <= now) {
+          await kvPutJson(
+            kv,
+            key,
+            { count: 1, resetAt: now + LOGIN_WINDOW_MS, lockedUntil: 0 },
+            LOGIN_RL_TTL_SECONDS,
+          );
+          return;
+        }
+        const nextCount = current.count + 1;
+        const nextBucket: RateLimitBucket =
+          nextCount >= LOGIN_MAX_ATTEMPTS
+            ? {
+                count: nextCount,
+                resetAt: now + LOGIN_LOCKOUT_MS,
+                lockedUntil: now + LOGIN_LOCKOUT_MS,
+              }
+            : {
+                count: nextCount,
+                resetAt: current.resetAt,
+                lockedUntil: current.lockedUntil,
+              };
+        await kvPutJson(kv, key, nextBucket, LOGIN_RL_TTL_SECONDS);
+      } catch (err) {
+        console.error('Rate-limit write skipped:', err);
       }
-      const nextCount = current.count + 1;
-      const nextBucket: RateLimitBucket =
-        nextCount >= LOGIN_MAX_ATTEMPTS
-          ? {
-              count: nextCount,
-              resetAt: now + LOGIN_LOCKOUT_MS,
-              lockedUntil: now + LOGIN_LOCKOUT_MS,
-            }
-          : {
-              count: nextCount,
-              resetAt: current.resetAt,
-              lockedUntil: current.lockedUntil,
-            };
-      await kvPutJson(kv, key, nextBucket, LOGIN_RL_TTL_SECONDS);
     }),
   );
 }
@@ -487,7 +635,7 @@ export async function clearLoginFailures(
   identifier: string,
 ): Promise<void> {
   const keys = getLoginRateKeys(request, identifier);
-  await Promise.all(keys.map((k) => kv.delete(k)));
+  await Promise.all(keys.map((k) => kv.delete(k).catch(() => undefined)));
 }
 
 export async function allowPublicEnquiry(
@@ -499,16 +647,24 @@ export async function allowPublicEnquiry(
   const now = Date.now();
   const bucket = await kvGetJson<{ count: number; resetAt: number }>(kv, key);
   if (!bucket || bucket.resetAt <= now) {
-    await kvPutJson(kv, key, { count: 1, resetAt: now + ENQUIRY_WINDOW_MS }, ENQUIRY_RL_TTL_SECONDS);
+    try {
+      await kvPutJson(kv, key, { count: 1, resetAt: now + ENQUIRY_WINDOW_MS }, ENQUIRY_RL_TTL_SECONDS);
+    } catch (err) {
+      console.error('Enquiry rate-limit write skipped:', err);
+    }
     return true;
   }
   if (bucket.count >= ENQUIRY_MAX_PER_WINDOW) return false;
-  await kvPutJson(
-    kv,
-    key,
-    { count: bucket.count + 1, resetAt: bucket.resetAt },
-    ENQUIRY_RL_TTL_SECONDS,
-  );
+  try {
+    await kvPutJson(
+      kv,
+      key,
+      { count: bucket.count + 1, resetAt: bucket.resetAt },
+      ENQUIRY_RL_TTL_SECONDS,
+    );
+  } catch (err) {
+    console.error('Enquiry rate-limit update skipped:', err);
+  }
   return true;
 }
 
