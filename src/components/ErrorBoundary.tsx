@@ -39,9 +39,9 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#F4F6F9] px-4">
-          <div className="max-w-lg w-full bg-white border border-[#E2E6EC] p-8 text-center">
-            <h1 className="font-display text-2xl font-semibold text-[#061D38] mb-3">
+        <div className="min-h-screen flex items-center justify-center bg-[var(--surface-subtle)] px-4">
+          <div className="max-w-lg w-full bg-white border border-[var(--surface-border)] p-8 text-center">
+            <h1 className="font-display text-2xl font-semibold text-[var(--brand-primary)] mb-3">
               Something went wrong
             </h1>
             <p className="text-sm text-slate-600 mb-6 leading-relaxed break-words">
@@ -49,7 +49,7 @@ export class ErrorBoundary extends Component<Props, State> {
             </p>
             <button
               onClick={() => window.location.assign('/')}
-              className="px-6 py-2.5 text-sm font-medium bg-[#061D38] text-white hover:bg-[#0A2B52] transition-colors cursor-pointer"
+              className="px-6 py-2.5 text-sm font-medium bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] transition-colors cursor-pointer"
             >
               Return to Home
             </button>

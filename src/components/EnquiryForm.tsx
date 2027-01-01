@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Mail, MessageCircle, Phone, Send } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
-import { SERVICE_CATEGORIES } from '../data/categories';
 import { EnquiryItem, PreferredContact } from '../types';
 import { buildWhatsAppUrl, isValidEmail, isValidPhone, normalizeDigitsForTel } from '../lib/utils';
 
@@ -22,14 +21,14 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
   subheading = 'Submit your requirement below. Our legal and accounting desk responds promptly via your preferred contact channel.',
   compact = false,
 }) => {
-  const { publicServices, settings, submitEnquiry } = useAppData();
+  const { publicServices, categories, settings, submitEnquiry } = useAppData();
 
   const [customerName, setCustomerName] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [email, setEmail] = useState('');
   const [serviceCategory, setServiceCategory] = useState(
-    defaultCategory || SERVICE_CATEGORIES[0].name,
+    defaultCategory || categories[0]?.name || 'General Consultation',
   );
   const [serviceName, setServiceName] = useState(defaultServiceName || '');
   const [message, setMessage] = useState('');
@@ -289,11 +288,12 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             onChange={(e) => setServiceCategory(e.target.value)}
             className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring"
           >
-            {SERVICE_CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <option key={cat.id} value={cat.name}>
                 {cat.code}. {cat.name}
               </option>
             ))}
+            <option value="General Consultation">General Consultation</option>
           </select>
         </div>
 

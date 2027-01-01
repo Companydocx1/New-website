@@ -2,8 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Eye, EyeOff, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { CategoryId, ServiceFaq, ServiceItem } from '../../types';
 import { useAppData } from '../../context/AppDataContext';
-import { getCategoryById, SERVICE_CATEGORIES } from '../../data/categories';
-import { formatINR, sanitizeId, slugify } from '../../lib/utils';
+import { ASSET_IMAGES, formatINR, sanitizeId, slugify } from '../../lib/utils';
 import { AdminImageField } from './AdminImageField';
 
 interface AdminServicesTabProps {
@@ -33,8 +32,13 @@ const ICON_OPTIONS = [
   'HeartPulse',
 ];
 
-function createEmptyService(): ServiceItem {
-  const cat = SERVICE_CATEGORIES[0];
+function createEmptyService(categories: ReturnType<typeof useAppData>['categories']): ServiceItem {
+  const cat = categories[0] || {
+    id: 'GENERAL',
+    name: 'General Services',
+    defaultImage: ASSET_IMAGES.corporate,
+    iconName: 'Briefcase',
+  };
   return {
     id: '',
     slug: '',
@@ -43,8 +47,8 @@ function createEmptyService(): ServiceItem {
     categoryName: cat.name,
     shortDescription: '',
     description: '',
-    imageUrl: cat.defaultImage,
-    iconName: cat.iconName,
+    imageUrl: cat.defaultImage || ASSET_IMAGES.corporate,
+    iconName: cat.iconName || 'Briefcase',
     benefits: [''],
     eligibility: [''],
     requiredDocuments: ['PAN Card', 'Aadhaar Card'],
@@ -63,8 +67,15 @@ function createEmptyService(): ServiceItem {
 }
 
 export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) => {
-  const { allServices, saveService, toggleServicePrice, toggleServiceActive, deleteService } =
-    useAppData();
+  const {
+    allServices,
+    categories,
+    getCategoryById,
+    saveService,
+    toggleServicePrice,
+    toggleServiceActive,
+    deleteService,
+  } = useAppData();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<CategoryId | 'ALL'>('ALL');
   const [editing, setEditing] = useState<ServiceItem | null>(null);
@@ -194,7 +205,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-semibold text-[#061D38]">
+          <h2 className="font-display text-2xl font-semibold text-[var(--brand-primary)]">
             Service Management & Price Display Control
           </h2>
           <p className="text-xs text-slate-600 mt-0.5">
@@ -205,11 +216,11 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
           type="button"
           onClick={() => {
             setIsNew(true);
-            setEditing(createEmptyService());
+            setEditing(createEmptyService(categories));
           }}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-[#061D38] text-white hover:bg-[#0A2B52] rounded-sm cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] rounded-sm cursor-pointer whitespace-nowrap shrink-0"
         >
-          <Plus className="w-4 h-4 text-[#C99A32]" />
+          <Plus className="w-4 h-4 text-[var(--brand-accent)]" />
           Add New Service
         </button>
       </div>
@@ -223,16 +234,16 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search services..."
-            className="w-full pl-9 pr-4 py-2 text-sm border border-[#E2E6EC] rounded-sm bg-white focus-ring"
+            className="w-full pl-9 pr-4 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white focus-ring"
           />
         </div>
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value as CategoryId | 'ALL')}
-          className="px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm bg-white focus-ring sm:w-72"
+          className="px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white focus-ring sm:w-72"
         >
           <option value="ALL">All Categories ({allServices.length})</option>
-          {SERVICE_CATEGORIES.map((c) => (
+          {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.code}. {c.name}
             </option>
@@ -241,10 +252,10 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-[#E2E6EC] overflow-x-auto">
+      <div className="bg-white border border-[var(--surface-border)] overflow-x-auto">
         <table className="w-full text-left border-collapse min-w-[820px]">
           <thead>
-            <tr className="border-b border-[#E2E6EC] bg-[#F4F6F9] text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+            <tr className="border-b border-[var(--surface-border)] bg-[var(--surface-subtle)] text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
               <th className="py-3 px-4">Service</th>
               <th className="py-3 px-3">Category</th>
               <th className="py-3 px-3 text-right">Total Fee</th>
@@ -253,11 +264,11 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
               <th className="py-3 px-4 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#E2E6EC] text-sm">
+          <tbody className="divide-y divide-[var(--surface-border)] text-sm">
             {filtered.map((s) => (
               <tr key={s.id} className="hover:bg-[#F8FAFC] transition-colors">
                 <td className="py-3 px-4">
-                  <div className="font-semibold text-[#061D38]">{s.name}</div>
+                  <div className="font-semibold text-[var(--brand-primary)]">{s.name}</div>
                   <div className="text-xs text-slate-500 truncate max-w-xs">
                     {s.processingTime} · {s.requiredDocuments.length} docs
                   </div>
@@ -299,7 +310,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                     onClick={() => handleToggleActive(s)}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-sm border cursor-pointer disabled:opacity-50 ${
                       s.active
-                        ? 'bg-white text-[#061D38] border-[#CBD5E1] hover:bg-[#F4F6F9]'
+                        ? 'bg-white text-[var(--brand-primary)] border-[#CBD5E1] hover:bg-[var(--surface-subtle)]'
                         : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'
                     }`}
                   >
@@ -320,7 +331,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                         faqs: s.faqs.map((f) => ({ ...f })),
                       });
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#061D38] hover:bg-[#F4F6F9] border border-[#E2E6EC] rounded-sm mr-1.5 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] border border-[var(--surface-border)] rounded-sm mr-1.5 cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     Edit
@@ -349,9 +360,9 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
         >
           <form
             onSubmit={handleSave}
-            className="bg-white border border-[#E2E6EC] w-full max-w-3xl my-6 overflow-hidden"
+            className="bg-white border border-[var(--surface-border)] w-full max-w-3xl my-6 overflow-hidden"
           >
-            <div className="px-6 py-4 bg-[#061D38] text-white flex items-center justify-between">
+            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
               <h3 className="font-display text-xl font-semibold">
                 {isNew ? 'Add New Service' : `Edit Service: ${editing.name}`}
               </h3>
@@ -376,7 +387,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                     maxLength={140}
                     value={editing.name}
                     onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                   />
                 </div>
                 <div>
@@ -393,13 +404,17 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                         categoryName: cat.name,
                       });
                     }}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm bg-white focus-ring"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white focus-ring"
                   >
-                    {SERVICE_CATEGORIES.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code}. {c.name}
-                      </option>
-                    ))}
+                    {categories.length === 0 ? (
+                      <option value="GENERAL">General Services</option>
+                    ) : (
+                      categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.code}. {c.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 
@@ -412,7 +427,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                     maxLength={120}
                     value={editing.processingTime}
                     onChange={(e) => setEditing({ ...editing, processingTime: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                   />
                 </div>
 
@@ -421,7 +436,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                   <select
                     value={editing.iconName}
                     onChange={(e) => setEditing({ ...editing, iconName: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm bg-white focus-ring"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white focus-ring"
                   >
                     {ICON_OPTIONS.map((ic) => (
                       <option key={ic} value={ic}>
@@ -433,9 +448,9 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
               </div>
 
               {/* Pricing Block */}
-              <div className="bg-[#F4F6F9] border border-[#E2E6EC] p-4 space-y-3">
+              <div className="bg-[var(--surface-subtle)] border border-[var(--surface-border)] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#061D38] uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-[var(--brand-primary)] uppercase tracking-wider">
                     Fees & Price Display
                   </span>
                   <div className="flex items-center gap-4 text-xs">
@@ -444,7 +459,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                         type="checkbox"
                         checked={editing.showPrice}
                         onChange={(e) => setEditing({ ...editing, showPrice: e.target.checked })}
-                        className="accent-[#061D38]"
+                        className="accent-[var(--brand-primary)]"
                       />
                       PRICE DISPLAY: {editing.showPrice ? 'ON' : 'OFF (Contact Us for Pricing)'}
                     </label>
@@ -453,7 +468,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                         type="checkbox"
                         checked={editing.active}
                         onChange={(e) => setEditing({ ...editing, active: e.target.checked })}
-                        className="accent-[#061D38]"
+                        className="accent-[var(--brand-primary)]"
                       />
                       Published
                     </label>
@@ -462,7 +477,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                         type="checkbox"
                         checked={editing.featured}
                         onChange={(e) => setEditing({ ...editing, featured: e.target.checked })}
-                        className="accent-[#061D38]"
+                        className="accent-[var(--brand-primary)]"
                       />
                       Featured on Home
                     </label>
@@ -486,7 +501,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                           totalPrice: gf + (editing.professionalFee || 0),
                         });
                       }}
-                      className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm bg-white tabular-nums"
+                      className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white tabular-nums"
                     />
                   </div>
                   <div>
@@ -505,7 +520,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                           totalPrice: (editing.govtFee || 0) + pf,
                         });
                       }}
-                      className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm bg-white tabular-nums"
+                      className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white tabular-nums"
                     />
                   </div>
                   <div>
@@ -519,7 +534,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                       onChange={(e) =>
                         setEditing({ ...editing, totalPrice: Math.max(0, Number(e.target.value) || 0) })
                       }
-                      className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm bg-white font-semibold tabular-nums"
+                      className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white font-semibold tabular-nums"
                     />
                   </div>
                 </div>
@@ -529,7 +544,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                   value={editing.govtFeeLabel}
                   onChange={(e) => setEditing({ ...editing, govtFeeLabel: e.target.value })}
                   placeholder="Government fee note (e.g. Varies by state / capital)"
-                  className="w-full px-3 py-1.5 text-xs border border-[#E2E6EC] rounded-sm bg-white"
+                  className="w-full px-3 py-1.5 text-xs border border-[var(--surface-border)] rounded-sm bg-white"
                 />
               </div>
 
@@ -548,7 +563,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                   maxLength={320}
                   value={editing.shortDescription}
                   onChange={(e) => setEditing({ ...editing, shortDescription: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                  className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                 />
               </div>
 
@@ -561,7 +576,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                   maxLength={4000}
                   value={editing.description}
                   onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                  className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                 />
               </div>
 
@@ -574,7 +589,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                     rows={4}
                     value={editing.benefits.join('\n')}
                     onChange={(e) => updateListField('benefits', e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-[#E2E6EC] rounded-sm focus-ring"
+                    className="w-full px-3 py-2 text-xs border border-[var(--surface-border)] rounded-sm focus-ring"
                   />
                 </div>
                 <div>
@@ -585,7 +600,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                     rows={4}
                     value={editing.eligibility.join('\n')}
                     onChange={(e) => updateListField('eligibility', e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-[#E2E6EC] rounded-sm focus-ring"
+                    className="w-full px-3 py-2 text-xs border border-[var(--surface-border)] rounded-sm focus-ring"
                   />
                 </div>
               </div>
@@ -598,7 +613,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                   rows={5}
                   value={editing.requiredDocuments.join('\n')}
                   onChange={(e) => updateListField('requiredDocuments', e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-[#E2E6EC] rounded-sm focus-ring"
+                  className="w-full px-3 py-2 text-xs border border-[var(--surface-border)] rounded-sm focus-ring"
                 />
               </div>
 
@@ -609,20 +624,20 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                   <button
                     type="button"
                     onClick={addFaq}
-                    className="text-xs font-semibold text-[#061D38] underline cursor-pointer"
+                    className="text-xs font-semibold text-[var(--brand-primary)] underline cursor-pointer"
                   >
                     + Add FAQ
                   </button>
                 </div>
                 {editing.faqs.map((f, idx) => (
-                  <div key={idx} className="grid grid-cols-1 gap-2 p-3 border border-[#E2E6EC] bg-[#F8FAFC]">
+                  <div key={idx} className="grid grid-cols-1 gap-2 p-3 border border-[var(--surface-border)] bg-[#F8FAFC]">
                     <div className="flex gap-2">
                       <input
                         type="text"
                         placeholder="Question"
                         value={f.question}
                         onChange={(e) => updateFaq(idx, 'question', e.target.value)}
-                        className="flex-1 px-2.5 py-1.5 text-xs border border-[#E2E6EC] bg-white rounded-sm"
+                        className="flex-1 px-2.5 py-1.5 text-xs border border-[var(--surface-border)] bg-white rounded-sm"
                       />
                       <button
                         type="button"
@@ -637,25 +652,25 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
                       placeholder="Answer"
                       value={f.answer}
                       onChange={(e) => updateFaq(idx, 'answer', e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs border border-[#E2E6EC] bg-white rounded-sm"
+                      className="w-full px-2.5 py-1.5 text-xs border border-[var(--surface-border)] bg-white rounded-sm"
                     />
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-[#F4F6F9] border-t border-[#E2E6EC] flex items-center justify-end gap-3">
+            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 border border-[#E2E6EC] bg-white rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-slate-700 border border-[var(--surface-border)] bg-white rounded-sm cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 text-xs font-semibold bg-[#061D38] text-white hover:bg-[#0A2B52] rounded-sm cursor-pointer disabled:opacity-60"
+                className="px-5 py-2 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] rounded-sm cursor-pointer disabled:opacity-60"
               >
                 {saving ? 'Saving...' : 'Save Service'}
               </button>
@@ -671,8 +686,8 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[#E2E6EC] max-w-md w-full p-6">
-            <h3 className="font-display text-xl font-semibold text-[#061D38] mb-2">
+          <div className="bg-white border border-[var(--surface-border)] max-w-md w-full p-6">
+            <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Service?
             </h3>
             <p className="text-sm text-slate-600 mb-6">
@@ -683,7 +698,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] rounded-sm cursor-pointer"
               >
                 Cancel
               </button>

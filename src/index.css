@@ -3,11 +3,13 @@
 :root {
   --brand-primary: #051933;
   --brand-primary-deep: #030F1F;
+  --brand-primary-deep-rgb: 3, 15, 31;
   --brand-accent: #D4A53A;
+  --brand-accent-rgb: 212, 165, 58;
   --brand-accent-hover: #B8861E;
   --brand-accent-soft: #E9C76C;
   --surface-canvas: #F9F7F3;
-  --surface-subtle: #F0ECE3;
+  --surface-subtle: #EFEAE0;
   --surface-card: #FFFFFF;
   --surface-border: #DDD5C4;
   --text-primary: #081526;
@@ -15,30 +17,14 @@
   --text-muted: #5C6779;
 }
 
-:root[data-surface-theme="light"] {
-  --surface-canvas: #FFFFFF;
-  --surface-subtle: #F4F5F7;
-  --surface-card: #FFFFFF;
-  --surface-border: #DFE3EA;
-}
-
-:root[data-surface-theme="ivory"] {
-  --surface-canvas: #F9F7F3;
-  --surface-subtle: #EFEAE0;
-  --surface-card: #FFFFFF;
-  --surface-border: #DDD5C4;
-}
-
-:root[data-surface-theme="slate"] {
-  --surface-canvas: #F1F4F8;
-  --surface-subtle: #E5EBF2;
-  --surface-card: #FFFFFF;
-  --surface-border: #CFD7E3;
-}
-
 html {
   scroll-behavior: smooth;
   font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--surface-canvas);
+  color: var(--text-primary);
+}
+
+body {
   background-color: var(--surface-canvas);
   color: var(--text-primary);
 }
@@ -78,12 +64,21 @@ html {
 
 .royal-divider {
   height: 2px;
-  background: linear-gradient(90deg, var(--brand-accent), rgba(212, 165, 58, 0.25) 65%, transparent);
+  background: linear-gradient(90deg, var(--brand-accent), rgba(var(--brand-accent-rgb), 0.25) 65%, transparent);
 }
 
 .royal-divider-center {
   height: 2px;
   background: linear-gradient(90deg, transparent, var(--brand-accent), transparent);
+}
+
+.royal-hero-overlay {
+  background: linear-gradient(
+    108deg,
+    rgba(var(--brand-primary-deep-rgb), 0.96) 0%,
+    rgba(var(--brand-primary-deep-rgb), 0.88) 55%,
+    rgba(var(--brand-primary-deep-rgb), 0.72) 100%
+  );
 }
 
 .royal-card {
@@ -94,9 +89,9 @@ html {
 }
 
 .royal-card:hover {
-  border-color: rgba(212, 165, 58, 0.55);
+  border-color: rgba(var(--brand-accent-rgb), 0.55);
   border-top-color: var(--brand-accent);
-  box-shadow: 0 18px 40px -24px rgba(3, 15, 31, 0.35);
+  box-shadow: 0 18px 40px -24px rgba(var(--brand-primary-deep-rgb), 0.35);
 }
 
 @media (prefers-reduced-motion: reduce) {

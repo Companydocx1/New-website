@@ -158,11 +158,34 @@ export function formatDateTimeDisplay(iso: string): string {
   });
 }
 
+export function hexToRgb(hex: string, fallback: [number, number, number] = [5, 25, 51]): [number, number, number] {
+  if (!isValidHexColor(hex)) return fallback;
+  return [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ];
+}
+
+export function hexToRgbCsv(hex: string, fallback = '212, 165, 58'): string {
+  if (!isValidHexColor(hex)) return fallback;
+  const [r, g, b] = hexToRgb(hex);
+  return `${r}, ${g}, ${b}`;
+}
+
 export function hexToDarkerShade(hex: string, factor = 0.72): string {
   if (!isValidHexColor(hex)) return '#041326';
   const r = Math.max(0, Math.round(parseInt(hex.slice(1, 3), 16) * factor));
   const g = Math.max(0, Math.round(parseInt(hex.slice(3, 5), 16) * factor));
   const b = Math.max(0, Math.round(parseInt(hex.slice(5, 7), 16) * factor));
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
+export function hexToLighterShade(hex: string, mixWhite = 0.35): string {
+  if (!isValidHexColor(hex)) return '#E9C76C';
+  const r = Math.min(255, Math.round(parseInt(hex.slice(1, 3), 16) + (255 - parseInt(hex.slice(1, 3), 16)) * mixWhite));
+  const g = Math.min(255, Math.round(parseInt(hex.slice(3, 5), 16) + (255 - parseInt(hex.slice(3, 5), 16)) * mixWhite));
+  const b = Math.min(255, Math.round(parseInt(hex.slice(5, 7), 16) + (255 - parseInt(hex.slice(5, 7), 16)) * mixWhite));
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
 }
 
@@ -234,10 +257,13 @@ export function downloadChecklistPdf(service: ServiceItem, settings: SiteSetting
   const margin = 48;
   const maxTextWidth = pageWidth - margin * 2;
 
+  const [pr, pg, pb] = hexToRgb(settings.primaryColor, [5, 25, 51]);
+  const [ar, ag, ab] = hexToRgb(settings.accentColor, [212, 165, 58]);
+
   // Header band
-  doc.setFillColor(6, 29, 56);
+  doc.setFillColor(pr, pg, pb);
   doc.rect(0, 0, pageWidth, 92, 'F');
-  doc.setFillColor(201, 154, 50);
+  doc.setFillColor(ar, ag, ab);
   doc.rect(0, 92, pageWidth, 3, 'F');
 
   doc.setTextColor(255, 255, 255);
@@ -252,14 +278,13 @@ export function downloadChecklistPdf(service: ServiceItem, settings: SiteSetting
 
   // Title
   let y = 132;
-  doc.setTextColor(15, 23, 42);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.setTextColor(201, 154, 50);
+  doc.setTextColor(ar, ag, ab);
   doc.text(`REQUIRED DOCUMENTS CHECKLIST  •  CATEGORY ${service.categoryId}`, margin, y);
 
   y += 24;
-  doc.setTextColor(6, 29, 56);
+  doc.setTextColor(pr, pg, pb);
   doc.setFontSize(18);
   const titleLines = doc.splitTextToSize(service.name, maxTextWidth);
   doc.text(titleLines, margin, y);
@@ -283,7 +308,7 @@ export function downloadChecklistPdf(service: ServiceItem, settings: SiteSetting
   // Checklist items
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
-  doc.setTextColor(6, 29, 56);
+  doc.setTextColor(pr, pg, pb);
   doc.text('Documents Required from Applicant', margin, y);
   y += 20;
 
@@ -296,7 +321,7 @@ export function downloadChecklistPdf(service: ServiceItem, settings: SiteSetting
       doc.addPage();
       y = 60;
     }
-    doc.setDrawColor(201, 154, 50);
+    doc.setDrawColor(ar, ag, ab);
     doc.rect(margin, y - 9, 10, 10);
     const wrapped = doc.splitTextToSize(`${idx + 1}. ${item}`, maxTextWidth - 22);
     doc.text(wrapped, margin + 18, y);
@@ -311,7 +336,7 @@ export function downloadChecklistPdf(service: ServiceItem, settings: SiteSetting
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
-    doc.setTextColor(6, 29, 56);
+    doc.setTextColor(pr, pg, pb);
     doc.text('Key Eligibility Criteria', margin, y);
     y += 18;
     doc.setFont('helvetica', 'normal');

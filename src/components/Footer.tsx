@@ -1,7 +1,6 @@
 import React from 'react';
 import { ArrowUpRight, Globe, Lock, Mail, MapPin, MessageCircle, Phone, Star } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
-import { SERVICE_CATEGORIES } from '../data/categories';
 import { BrandLogo } from './BrandLogo';
 import { buildWhatsAppUrl, normalizeDigitsForTel } from '../lib/utils';
 
@@ -10,7 +9,7 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
-  const { settings } = useAppData();
+  const { settings, categories } = useAppData();
 
   const telHref = `tel:${normalizeDigitsForTel(settings.phone)}`;
   const waHref = buildWhatsAppUrl(
@@ -124,17 +123,29 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               Practice Areas
             </h3>
             <ul className="space-y-2.5 text-sm text-slate-300">
-              {SERVICE_CATEGORIES.slice(0, 7).map((cat) => (
-                <li key={cat.id}>
+              {categories.length === 0 ? (
+                <li>
                   <a
-                    href={`/services?category=${cat.id}`}
-                    onClick={(e) => navClick(e, `/services?category=${cat.id}`)}
+                    href="/services"
+                    onClick={(e) => navClick(e, '/services')}
                     className="hover:text-white transition-colors"
                   >
-                    {cat.shortName}
+                    Explore Services
                   </a>
                 </li>
-              ))}
+              ) : (
+                categories.slice(0, 7).map((cat) => (
+                  <li key={cat.id}>
+                    <a
+                      href={`/services?category=${encodeURIComponent(cat.id)}`}
+                      onClick={(e) => navClick(e, `/services?category=${encodeURIComponent(cat.id)}`)}
+                      className="hover:text-white transition-colors"
+                    >
+                      {cat.shortName}
+                    </a>
+                  </li>
+                ))
+              )}
             </ul>
           </div>
 

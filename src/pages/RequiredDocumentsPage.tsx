@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, CheckSquare, Download, FileText, Search, Square, X } from 'lucide-react';
 import { CategoryId } from '../types';
 import { useAppData } from '../context/AppDataContext';
-import { SERVICE_CATEGORIES } from '../data/categories';
 import { EnquiryForm } from '../components/EnquiryForm';
 import { SafeImage } from '../components/SafeImage';
 import { ASSET_IMAGES, downloadChecklistPdf } from '../lib/utils';
@@ -16,7 +15,7 @@ export const RequiredDocumentsPage: React.FC<RequiredDocumentsPageProps> = ({
   initialCategory,
   onNavigate,
 }) => {
-  const { publicServices, settings } = useAppData();
+  const { publicServices, categories, settings } = useAppData();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<CategoryId | 'ALL'>(initialCategory || 'ALL');
   const [selectedId, setSelectedId] = useState<string>(publicServices[0]?.id || '');
@@ -60,14 +59,7 @@ export const RequiredDocumentsPage: React.FC<RequiredDocumentsPageProps> = ({
             alt="Document checklists and compliance volumes"
             className="w-full h-full object-cover opacity-26"
           />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(108deg, rgba(3, 15, 31, 0.96) 0%, rgba(5, 25, 51, 0.88) 55%, rgba(3, 15, 31, 0.72) 100%)',
-            }}
-          />
+          <div aria-hidden="true" className="absolute inset-0 royal-hero-overlay" />
         </div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-18">
           <div className="flex items-center gap-3 mb-3.5">
@@ -120,7 +112,7 @@ export const RequiredDocumentsPage: React.FC<RequiredDocumentsPageProps> = ({
               className="px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring md:w-80"
             >
               <option value="ALL">All Categories ({publicServices.length})</option>
-              {SERVICE_CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.code}. {c.name}
                 </option>

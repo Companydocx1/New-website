@@ -9,6 +9,7 @@ export interface ServerDataStore {
   version: number;
   adminCredential: AdminCredentialRecord | null;
   settings: StoredRecord | null;
+  categories: Record<string, StoredRecord>;
   services: Record<string, StoredRecord>;
   offers: Record<string, StoredRecord>;
   clients: Record<string, StoredRecord>;
@@ -16,10 +17,9 @@ export interface ServerDataStore {
   enquiries: Record<string, StoredRecord>;
 }
 
-const VALID_CATEGORIES = new Set(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
 const VALID_CONTACTS = new Set(['Call', 'WhatsApp', 'Email']);
 const VALID_STATUSES = new Set(['new', 'pending', 'completed']);
-const VALID_THEMES = new Set(['light', 'ivory', 'slate']);
+const VALID_THEMES = new Set(['light', 'ivory', 'slate', 'custom']);
 const VALID_CHANNELS = new Set(['google', 'whatsapp']);
 
 function resolveDataDir(): string {
@@ -39,6 +39,7 @@ function emptyStore(): ServerDataStore {
     version: 1,
     adminCredential: null,
     settings: null,
+    categories: {},
     services: {},
     offers: {},
     clients: {},
@@ -151,6 +152,7 @@ export function readStore(): ServerDataStore {
         version: 1,
         adminCredential: parsed.adminCredential || null,
         settings: parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : null,
+        categories: parsed.categories && typeof parsed.categories === 'object' ? parsed.categories : {},
         services: parsed.services && typeof parsed.services === 'object' ? parsed.services : {},
         offers: parsed.offers && typeof parsed.offers === 'object' ? parsed.offers : {},
         clients: parsed.clients && typeof parsed.clients === 'object' ? parsed.clients : {},
@@ -186,13 +188,36 @@ export function resetStoreCache(): void {
   cachedStore = null;
 }
 
+export function validateCategoryPayload(raw: StoredRecord, forcedId?: string): StoredRecord | { error: string } {
+  const name = safeString(raw.name, 120);
+  if (name.length < 2) return { error: 'Category name must be at least 2 characters.' };
+  const rawCode = safeString(raw.code, 12).toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  const id = sanitizeId(forcedId || raw.id || rawCode || slugify(name));
+  if (!id) return { error: 'Invalid category identifier.' };
+  const code = rawCode || id.toUpperCase().slice(0, 6);
+  const shortName = safeString(raw.shortName, 40, name.slice(0, 40));
+
+  return {
+    id,
+    code,
+    name,
+    shortName,
+    description: safeString(raw.description, 400),
+    iconName: safeString(raw.iconName, 60, 'Briefcase'),
+    defaultImage: safeImageUrl(raw.defaultImage),
+    sortOrder: Number.isFinite(Number(raw.sortOrder)) ? Number(raw.sortOrder) : 99,
+    updatedAt: new Date().toISOString(),
+    source: 'server',
+  };
+}
+
 export function validateServicePayload(raw: StoredRecord, forcedId?: string): StoredRecord | { error: string } {
   const name = safeString(raw.name, 140);
   if (name.length < 2) return { error: 'Service name must be at least 2 characters.' };
   const id = sanitizeId(forcedId || raw.id || slugify(name));
   if (!id) return { error: 'Invalid service identifier.' };
-  const categoryId = safeString(raw.categoryId, 2).toUpperCase();
-  if (!VALID_CATEGORIES.has(categoryId)) return { error: 'Invalid service category.' };
+  const categoryId = sanitizeId(safeString(raw.categoryId, 24).toUpperCase());
+  if (!categoryId) return { error: 'Please select or enter a valid service category.' };
 
   const govtFee = Math.max(0, Number(raw.govtFee) || 0);
   const professionalFee = Math.max(0, Number(raw.professionalFee) || 0);
@@ -321,8 +346,10 @@ export function validateSiteSettingsPayload(raw: StoredRecord): StoredRecord | {
   if (firmName.length < 2) return { error: 'Firm name must be at least 2 characters.' };
   const email = safeString(raw.email, 160).toLowerCase();
   if (!isValidEmail(email)) return { error: 'Please provide a valid contact email address.' };
-  const rawPrimary = safeString(raw.primaryColor, 7, '#051933');
-  const rawAccent = safeString(raw.accentColor, 7, '#D4A53A');
+  const pickHex = (val: unknown, fallback: string): string => {
+    const str = safeString(val, 7, fallback);
+    return isValidHexColor(str) ? str : fallback;
+  };
   const rawTheme = safeString(raw.surfaceTheme, 12, 'ivory');
 
   return {
@@ -332,8 +359,17 @@ export function validateSiteSettingsPayload(raw: StoredRecord): StoredRecord | {
     heroSubheading: safeString(raw.heroSubheading, 500),
     heroImageUrl: safeImageUrl(raw.heroImageUrl),
     logoUrl: safeImageUrl(raw.logoUrl),
-    primaryColor: isValidHexColor(rawPrimary) ? rawPrimary : '#051933',
-    accentColor: isValidHexColor(rawAccent) ? rawAccent : '#D4A53A',
+    primaryColor: pickHex(raw.primaryColor, '#051933'),
+    primaryDeepColor: pickHex(raw.primaryDeepColor, '#030F1F'),
+    accentColor: pickHex(raw.accentColor, '#D4A53A'),
+    accentHoverColor: pickHex(raw.accentHoverColor, '#B8861E'),
+    canvasColor: pickHex(raw.canvasColor, '#F9F7F3'),
+    subtleSurfaceColor: pickHex(raw.subtleSurfaceColor, '#EFEAE0'),
+    cardColor: pickHex(raw.cardColor, '#FFFFFF'),
+    borderColor: pickHex(raw.borderColor, '#DDD5C4'),
+    textPrimaryColor: pickHex(raw.textPrimaryColor, '#081526'),
+    textSecondaryColor: pickHex(raw.textSecondaryColor, '#394659'),
+    textMutedColor: pickHex(raw.textMutedColor, '#5C6779'),
     surfaceTheme: VALID_THEMES.has(rawTheme) ? rawTheme : 'ivory',
     phone: safeString(raw.phone, 60),
     whatsapp: safeString(raw.whatsapp, 30),

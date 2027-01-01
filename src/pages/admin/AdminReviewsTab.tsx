@@ -92,7 +92,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-semibold text-[#061D38]">
+          <h2 className="font-display text-2xl font-semibold text-[var(--brand-primary)]">
             Client Reviews & WhatsApp Appreciation
           </h2>
           <p className="text-xs text-slate-600 mt-0.5">
@@ -107,9 +107,9 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
               setIsNew(true);
               setEditing(emptyReview('google', (allReviews.length + 1) * 10));
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#061D38] text-white hover:bg-[#0A2B52] rounded-sm cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] rounded-sm cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5 text-[#C99A32]" />
+            <Plus className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
             Add Google Review
           </button>
           <button
@@ -127,7 +127,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
       </div>
 
       {/* Filter Tabs */}
-      <div className="inline-flex items-center gap-1 p-1 bg-white border border-[#E2E6EC] rounded-sm">
+      <div className="inline-flex items-center gap-1 p-1 bg-white border border-[var(--surface-border)] rounded-sm">
         {(
           [
             ['all', `All (${allReviews.length})`],
@@ -140,7 +140,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
             type="button"
             onClick={() => setFilter(val)}
             className={`px-3 py-1.5 text-xs font-semibold rounded-sm cursor-pointer transition-colors whitespace-nowrap ${
-              filter === val ? 'bg-[#061D38] text-white' : 'text-slate-600 hover:text-[#061D38]'
+              filter === val ? 'bg-[var(--brand-primary)] text-white' : 'text-slate-600 hover:text-[var(--brand-primary)]'
             }`}
           >
             {label}
@@ -150,13 +150,13 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {filtered.map((review) => (
-          <div key={review.id} className="bg-white border border-[#E2E6EC] p-5 flex flex-col">
+          <div key={review.id} className="bg-white border border-[var(--surface-border)] p-5 flex flex-col">
             <div className="flex items-start justify-between gap-3 mb-2">
               <div className="min-w-0">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold mb-1 text-slate-600">
                   {review.channel === 'google' ? (
                     <>
-                      <Star className="w-3.5 h-3.5 text-[#C99A32] fill-[#C99A32]" />
+                      <Star className="w-3.5 h-3.5 text-[var(--brand-accent)] fill-[var(--brand-accent)]" />
                       Google Review
                     </>
                   ) : (
@@ -166,7 +166,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
                     </>
                   )}
                 </span>
-                <h3 className="font-display text-base font-semibold text-[#061D38]">
+                <h3 className="font-display text-base font-semibold text-[var(--brand-primary)]">
                   {review.authorName}
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -176,7 +176,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
               {review.channel === 'google' && (
                 <div className="flex items-center gap-0.5 shrink-0">
                   {Array.from({ length: Math.round(review.rating) }).map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 text-[#C99A32] fill-[#C99A32]" />
+                    <Star key={i} className="w-3.5 h-3.5 text-[var(--brand-accent)] fill-[var(--brand-accent)]" />
                   ))}
                 </div>
               )}
@@ -187,7 +187,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
             </p>
 
             {review.imageUrl && (
-              <div className="mb-3 h-36 border border-[#E2E6EC] bg-[#F4F6F9] overflow-hidden">
+              <div className="mb-3 h-36 border border-[var(--surface-border)] bg-[var(--surface-subtle)] overflow-hidden">
                 <SafeImage
                   src={review.imageUrl}
                   alt={`Feedback screenshot from ${review.authorName}`}
@@ -196,7 +196,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
               </div>
             )}
 
-            <div className="pt-3 border-t border-[#E2E6EC] flex items-center justify-between gap-2">
+            <div className="pt-3 border-t border-[var(--surface-border)] flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => handleToggle(review)}
@@ -216,7 +216,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
                     setIsNew(false);
                     setEditing({ ...review });
                   }}
-                  className="p-1.5 text-[#061D38] hover:bg-[#F4F6F9] border border-[#E2E6EC] rounded-sm cursor-pointer"
+                  className="p-1.5 text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] border border-[var(--surface-border)] rounded-sm cursor-pointer"
                   aria-label={`Edit feedback from ${review.authorName}`}
                 >
                   <Pencil className="w-3.5 h-3.5" />
@@ -241,8 +241,8 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
           role="dialog"
           aria-modal="true"
         >
-          <form onSubmit={handleSave} className="bg-white border border-[#E2E6EC] w-full max-w-xl my-8">
-            <div className="px-6 py-4 bg-[#061D38] text-white flex items-center justify-between">
+          <form onSubmit={handleSave} className="bg-white border border-[var(--surface-border)] w-full max-w-xl my-8">
+            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
               <h3 className="font-display text-xl font-semibold">
                 {isNew
                   ? editing.channel === 'google'
@@ -270,7 +270,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
                     onChange={(e) =>
                       setEditing({ ...editing, channel: e.target.value as ReviewChannel })
                     }
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] bg-white rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] bg-white rounded-sm"
                   >
                     <option value="google">Google My Business Review</option>
                     <option value="whatsapp">WhatsApp Message / Photo</option>
@@ -284,7 +284,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
                   <select
                     value={editing.rating}
                     onChange={(e) => setEditing({ ...editing, rating: Number(e.target.value) || 5 })}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] bg-white rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] bg-white rounded-sm"
                   >
                     {[5, 4, 3, 2, 1].map((n) => (
                       <option key={n} value={n}>
@@ -306,7 +306,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
                     maxLength={120}
                     value={editing.authorName}
                     onChange={(e) => setEditing({ ...editing, authorName: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                   />
                 </div>
                 <div>
@@ -319,7 +319,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
                     value={editing.dateLabel}
                     onChange={(e) => setEditing({ ...editing, dateLabel: e.target.value })}
                     placeholder="Nov 2026"
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm"
                   />
                 </div>
               </div>
@@ -335,7 +335,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
                     value={editing.subtitle}
                     onChange={(e) => setEditing({ ...editing, subtitle: e.target.value })}
                     placeholder="Director, Meridian Exports Pvt. Ltd."
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm"
                   />
                 </div>
                 <div>
@@ -348,7 +348,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
                     value={editing.serviceTag}
                     onChange={(e) => setEditing({ ...editing, serviceTag: e.target.value })}
                     placeholder="GST & ICEGATE Registration"
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm"
                   />
                 </div>
               </div>
@@ -363,7 +363,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
                   maxLength={1200}
                   value={editing.message}
                   onChange={(e) => setEditing({ ...editing, message: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                  className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                 />
               </div>
 
@@ -380,24 +380,24 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
                   type="checkbox"
                   checked={editing.active}
                   onChange={(e) => setEditing({ ...editing, active: e.target.checked })}
-                  className="accent-[#061D38]"
+                  className="accent-[var(--brand-primary)]"
                 />
                 Visible on public website
               </label>
             </div>
 
-            <div className="px-6 py-4 bg-[#F4F6F9] border-t border-[#E2E6EC] flex justify-end gap-3">
+            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] bg-white rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-white rounded-sm cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 text-xs font-semibold bg-[#061D38] text-white rounded-sm cursor-pointer disabled:opacity-60"
+                className="px-5 py-2 text-xs font-semibold bg-[var(--brand-primary)] text-white rounded-sm cursor-pointer disabled:opacity-60"
               >
                 {saving ? 'Saving...' : 'Save Feedback'}
               </button>
@@ -412,8 +412,8 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[#E2E6EC] max-w-md w-full p-6">
-            <h3 className="font-display text-xl font-semibold text-[#061D38] mb-2">
+          <div className="bg-white border border-[var(--surface-border)] max-w-md w-full p-6">
+            <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Feedback?
             </h3>
             <p className="text-sm text-slate-600 mb-6">
@@ -423,7 +423,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] rounded-sm cursor-pointer"
               >
                 Cancel
               </button>

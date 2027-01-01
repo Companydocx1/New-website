@@ -1,4 +1,4 @@
-export type CategoryId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J';
+export type CategoryId = string;
 
 export interface ServiceCategory {
   id: CategoryId;
@@ -8,6 +8,9 @@ export interface ServiceCategory {
   description: string;
   iconName: string;
   defaultImage: string;
+  sortOrder?: number;
+  updatedAt?: unknown;
+  source?: 'server';
 }
 
 export interface ServiceFaq {
@@ -119,7 +122,7 @@ export interface ReviewItem {
   source?: 'default' | 'firestore' | 'server';
 }
 
-export type SurfaceTheme = 'light' | 'ivory' | 'slate';
+export type SurfaceTheme = 'light' | 'ivory' | 'slate' | 'custom';
 
 export interface SiteSettings {
   firmName: string;
@@ -129,7 +132,16 @@ export interface SiteSettings {
   heroImageUrl: string;
   logoUrl: string;
   primaryColor: string;
+  primaryDeepColor: string;
   accentColor: string;
+  accentHoverColor: string;
+  canvasColor: string;
+  subtleSurfaceColor: string;
+  cardColor: string;
+  borderColor: string;
+  textPrimaryColor: string;
+  textSecondaryColor: string;
+  textMutedColor: string;
   surfaceTheme: SurfaceTheme;
   phone: string;
   whatsapp: string;

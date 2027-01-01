@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { Download, Mail, MessageCircle, Phone, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { EnquiryItem, EnquiryStatus, PreferredContact } from '../../types';
 import { useAppData } from '../../context/AppDataContext';
-import { SERVICE_CATEGORIES } from '../../data/categories';
 import {
   buildWhatsAppUrl,
   formatDateTimeDisplay,
@@ -25,6 +24,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
     updateEnquiry,
     deleteEnquiry,
     allServices,
+    categories,
     settings,
   } = useAppData();
   const [search, setSearch] = useState('');
@@ -39,7 +39,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
   const [newCustomer, setNewCustomer] = useState('');
   const [newMobile, setNewMobile] = useState('');
   const [newEmail, setNewEmail] = useState('');
-  const [newCategory, setNewCategory] = useState(SERVICE_CATEGORIES[0].name);
+  const [newCategory, setNewCategory] = useState(categories[0]?.name || 'General Consultation');
   const [newService, setNewService] = useState(allServices[0]?.name || 'General Consultation');
   const [newContact, setNewContact] = useState<PreferredContact>('Call');
   const [newMessage, setNewMessage] = useState('');
@@ -190,7 +190,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-semibold text-[#061D38]">
+          <h2 className="font-display text-2xl font-semibold text-[var(--brand-primary)]">
             Customer Enquiries
           </h2>
           <p className="text-xs text-slate-600 mt-0.5">
@@ -205,7 +205,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
               setNewError(null);
               setShowCreate(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#C99A32] text-[#061D38] hover:bg-[#B08524] rounded-sm cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[var(--brand-accent)] text-[var(--brand-primary)] hover:bg-[var(--brand-accent-hover)] rounded-sm cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Enquiry
@@ -213,7 +213,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
           <button
             type="button"
             onClick={() => void loadAdminData()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#E2E6EC] bg-white text-[#061D38] hover:bg-[#F4F6F9] rounded-sm cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-white text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] rounded-sm cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingEnquiries ? 'animate-spin' : ''}`} />
             Refresh
@@ -222,9 +222,9 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
             type="button"
             onClick={exportCsv}
             disabled={filtered.length === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#061D38] text-white hover:bg-[#0A2B52] rounded-sm cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] rounded-sm cursor-pointer disabled:opacity-50"
           >
-            <Download className="w-3.5 h-3.5 text-[#C99A32]" />
+            <Download className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
             Export CSV
           </button>
         </div>
@@ -239,11 +239,11 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by Enquiry ID, name, mobile, email, service..."
-            className="w-full pl-9 pr-4 py-2 text-sm border border-[#E2E6EC] rounded-sm bg-white focus-ring"
+            className="w-full pl-9 pr-4 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white focus-ring"
           />
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-[#F4F6F9] border border-[#E2E6EC] rounded-sm">
+        <div className="flex items-center gap-1 p-1 bg-[var(--surface-subtle)] border border-[var(--surface-border)] rounded-sm">
           {(['ALL', 'new', 'pending', 'completed'] as const).map((st) => (
             <button
               key={st}
@@ -251,8 +251,8 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
               onClick={() => setStatusFilter(st)}
               className={`px-3 py-1 text-xs font-semibold rounded-sm cursor-pointer transition-colors whitespace-nowrap ${
                 statusFilter === st
-                  ? 'bg-white text-[#061D38] shadow-xs'
-                  : 'text-slate-600 hover:text-[#061D38]'
+                  ? 'bg-white text-[var(--brand-primary)] shadow-xs'
+                  : 'text-slate-600 hover:text-[var(--brand-primary)]'
               }`}
             >
               {st === 'ALL' ? `All (${enquiries.length})` : statusLabel(st)}
@@ -262,16 +262,16 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-[#E2E6EC] overflow-x-auto">
+      <div className="bg-white border border-[var(--surface-border)] overflow-x-auto">
         {loadingEnquiries ? (
           <div className="p-8 space-y-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-10 bg-[#F4F6F9] animate-pulse" />
+              <div key={i} className="h-10 bg-[var(--surface-subtle)] animate-pulse" />
             ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="p-12 text-center">
-            <h3 className="font-display text-lg font-semibold text-[#061D38] mb-1">
+            <h3 className="font-display text-lg font-semibold text-[var(--brand-primary)] mb-1">
               No enquiries found
             </h3>
             <p className="text-xs text-slate-500">
@@ -281,7 +281,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
         ) : (
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead>
-              <tr className="border-b border-[#E2E6EC] bg-[#F4F6F9] text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+              <tr className="border-b border-[var(--surface-border)] bg-[var(--surface-subtle)] text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
                 <th className="py-3 px-4">Enquiry ID</th>
                 <th className="py-3 px-3">Customer Name</th>
                 <th className="py-3 px-3">Mobile Number</th>
@@ -292,10 +292,10 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                 <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E6EC] text-sm">
+            <tbody className="divide-y divide-[var(--surface-border)] text-sm">
               {filtered.map((item) => (
                 <tr key={item.id} className="hover:bg-[#F8FAFC] transition-colors">
-                  <td className="py-3 px-4 font-mono-data text-xs font-medium text-[#061D38] whitespace-nowrap">
+                  <td className="py-3 px-4 font-mono-data text-xs font-medium text-[var(--brand-primary)] whitespace-nowrap">
                     {item.enquiryRef}
                   </td>
                   <td className="py-3 px-3 font-medium text-slate-900">{item.customerName}</td>
@@ -322,7 +322,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                     <button
                       type="button"
                       onClick={() => openDetail(item)}
-                      className="px-2.5 py-1 text-xs font-semibold text-[#061D38] border border-[#E2E6EC] hover:bg-[#F4F6F9] rounded-sm mr-1.5 cursor-pointer"
+                      className="px-2.5 py-1 text-xs font-semibold text-[var(--brand-primary)] border border-[var(--surface-border)] hover:bg-[var(--surface-subtle)] rounded-sm mr-1.5 cursor-pointer"
                     >
                       Manage
                     </button>
@@ -349,10 +349,10 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[#E2E6EC] w-full max-w-xl max-h-[90vh] overflow-y-auto">
-            <div className="px-6 py-4 bg-[#061D38] text-white flex items-center justify-between">
+          <div className="bg-white border border-[var(--surface-border)] w-full max-w-xl max-h-[90vh] overflow-y-auto">
+            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
               <div>
-                <span className="font-mono-data text-xs text-[#C99A32] block">
+                <span className="font-mono-data text-xs text-[var(--brand-accent)] block">
                   {selected.enquiryRef}
                 </span>
                 <h3 className="font-display text-xl font-semibold">{selected.customerName}</h3>
@@ -367,10 +367,10 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
             </div>
 
             <div className="p-6 space-y-5 text-sm">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-4 border-b border-[#E2E6EC]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-4 border-b border-[var(--surface-border)]">
                 <div>
                   <span className="text-[11px] text-slate-500 block">Service</span>
-                  <span className="font-semibold text-[#061D38]">{selected.serviceName}</span>
+                  <span className="font-semibold text-[var(--brand-primary)]">{selected.serviceName}</span>
                 </div>
                 <div>
                   <span className="text-[11px] text-slate-500 block">Category</span>
@@ -395,7 +395,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                   <span className="text-xs font-semibold text-slate-700 block mb-1">
                     Customer Message
                   </span>
-                  <p className="bg-[#F4F6F9] border border-[#E2E6EC] p-3 text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                  <p className="bg-[var(--surface-subtle)] border border-[var(--surface-border)] p-3 text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
                     {selected.message}
                   </p>
                 </div>
@@ -405,7 +405,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
               <div className="flex flex-wrap gap-2">
                 <a
                   href={`tel:${normalizeDigitsForTel(selected.mobileNumber)}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#061D38]/25 text-[#061D38] rounded-sm"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[var(--brand-primary)]/25 text-[var(--brand-primary)] rounded-sm"
                 >
                   <Phone className="w-3.5 h-3.5" />
                   Call Customer
@@ -426,14 +426,14 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                   href={`mailto:${selected.email}?subject=${encodeURIComponent(
                     `Re: Enquiry ${selected.enquiryRef} — ${selected.serviceName}`,
                   )}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#E2E6EC] text-slate-700 rounded-sm"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[var(--surface-border)] text-slate-700 rounded-sm"
                 >
                   <Mail className="w-3.5 h-3.5" />
                   Email
                 </a>
               </div>
 
-              <div className="space-y-3 pt-3 border-t border-[#E2E6EC]">
+              <div className="space-y-3 pt-3 border-t border-[var(--surface-border)]">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Enquiry Status
@@ -441,7 +441,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                   <select
                     value={draftStatus}
                     onChange={(e) => setDraftStatus(e.target.value as EnquiryStatus)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] bg-white rounded-sm focus-ring"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] bg-white rounded-sm focus-ring"
                   >
                     <option value="new">New</option>
                     <option value="pending">Pending Follow-Up</option>
@@ -459,13 +459,13 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                     value={draftNotes}
                     onChange={(e) => setDraftNotes(e.target.value)}
                     placeholder="Record call summary, quotation sent, documents received..."
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-[#F4F6F9] border-t border-[#E2E6EC] flex items-center justify-between gap-3">
+            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setDeleteTarget(selected)}
@@ -478,7 +478,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                 <button
                   type="button"
                   onClick={() => setSelected(null)}
-                  className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] bg-white rounded-sm cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-white rounded-sm cursor-pointer"
                 >
                   Close
                 </button>
@@ -486,7 +486,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                   type="button"
                   onClick={handleSave}
                   disabled={saving}
-                  className="px-5 py-2 text-xs font-semibold bg-[#061D38] text-white rounded-sm cursor-pointer disabled:opacity-60"
+                  className="px-5 py-2 text-xs font-semibold bg-[var(--brand-primary)] text-white rounded-sm cursor-pointer disabled:opacity-60"
                 >
                   {saving ? 'Saving...' : 'Update Enquiry'}
                 </button>
@@ -505,9 +505,9 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
         >
           <form
             onSubmit={handleCreateManualEnquiry}
-            className="bg-white border border-[#E2E6EC] w-full max-w-xl my-8"
+            className="bg-white border border-[var(--surface-border)] w-full max-w-xl my-8"
           >
-            <div className="px-6 py-4 bg-[#061D38] text-white flex items-center justify-between">
+            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
               <h3 className="font-display text-xl font-semibold">Log New Enquiry</h3>
               <button
                 type="button"
@@ -533,7 +533,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                     required
                     value={newCustomer}
                     onChange={(e) => setNewCustomer(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                   />
                 </div>
                 <div>
@@ -545,7 +545,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                     required
                     value={newMobile}
                     onChange={(e) => setNewMobile(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring tabular-nums"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring tabular-nums"
                   />
                 </div>
                 <div>
@@ -555,7 +555,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                     required
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                   />
                 </div>
                 <div>
@@ -565,7 +565,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                   <select
                     value={newContact}
                     onChange={(e) => setNewContact(e.target.value as PreferredContact)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] bg-white rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] bg-white rounded-sm"
                   >
                     <option value="Call">Call</option>
                     <option value="WhatsApp">WhatsApp</option>
@@ -579,13 +579,14 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                   <select
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] bg-white rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] bg-white rounded-sm"
                   >
-                    {SERVICE_CATEGORIES.map((c) => (
+                    {categories.map((c) => (
                       <option key={c.id} value={c.name}>
                         {c.code}. {c.name}
                       </option>
                     ))}
+                    <option value="General Consultation">General Consultation</option>
                   </select>
                 </div>
                 <div>
@@ -593,7 +594,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                   <select
                     value={newService}
                     onChange={(e) => setNewService(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] bg-white rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] bg-white rounded-sm"
                   >
                     {allServices.map((s) => (
                       <option key={s.id} value={s.name}>
@@ -612,22 +613,22 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                   rows={3}
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                  className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                 />
               </div>
             </div>
-            <div className="px-6 py-4 bg-[#F4F6F9] border-t border-[#E2E6EC] flex justify-end gap-3">
+            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
-                className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] bg-white rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-white rounded-sm cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 text-xs font-semibold bg-[#061D38] text-white rounded-sm cursor-pointer disabled:opacity-60"
+                className="px-5 py-2 text-xs font-semibold bg-[var(--brand-primary)] text-white rounded-sm cursor-pointer disabled:opacity-60"
               >
                 {saving ? 'Saving...' : 'Save Enquiry'}
               </button>
@@ -643,8 +644,8 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[#E2E6EC] max-w-md w-full p-6">
-            <h3 className="font-display text-xl font-semibold text-[#061D38] mb-2">
+          <div className="bg-white border border-[var(--surface-border)] max-w-md w-full p-6">
+            <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Enquiry?
             </h3>
             <p className="text-sm text-slate-600 mb-6">
@@ -655,7 +656,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] rounded-sm cursor-pointer"
               >
                 Cancel
               </button>

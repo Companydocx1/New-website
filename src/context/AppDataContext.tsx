@@ -1,4 +1,6 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState, createContext } from 'react';
+import { signInWithPopup, signOut } from 'firebase/auth';
+import { auth, googleProvider } from '../lib/firebase';
 import {
   ClientItem,
   EnquiryItem,
@@ -6,23 +8,83 @@ import {
   OfferItem,
   PreferredContact,
   ReviewItem,
+  ServiceCategory,
   ServiceItem,
   SiteSettings,
 } from '../types';
-import { DEFAULT_SERVICES } from '../data/defaultCatalog';
-import { DEFAULT_OFFERS } from '../data/defaultOffers';
-import { DEFAULT_CLIENTS } from '../data/defaultClients';
-import { DEFAULT_REVIEWS } from '../data/defaultReviews';
-import { DEFAULT_SITE_SETTINGS } from '../data/defaultSettings';
 import {
+  ASSET_IMAGES,
   getInitials,
   hexToDarkerShade,
+  hexToLighterShade,
+  hexToRgbCsv,
   isOfferExpired,
   isValidHexColor,
   sanitizeId,
   slugify,
   truncate,
 } from '../lib/utils';
+
+export interface ThemePalette {
+  primaryColor: string;
+  primaryDeepColor: string;
+  accentColor: string;
+  accentHoverColor: string;
+  canvasColor: string;
+  subtleSurfaceColor: string;
+  cardColor: string;
+  borderColor: string;
+  textPrimaryColor: string;
+  textSecondaryColor: string;
+  textMutedColor: string;
+}
+
+export const DEFAULT_THEME_PALETTE: ThemePalette = {
+  primaryColor: '#051933',
+  primaryDeepColor: '#030F1F',
+  accentColor: '#D4A53A',
+  accentHoverColor: '#B8861E',
+  canvasColor: '#F9F7F3',
+  subtleSurfaceColor: '#EFEAE0',
+  cardColor: '#FFFFFF',
+  borderColor: '#DDD5C4',
+  textPrimaryColor: '#081526',
+  textSecondaryColor: '#394659',
+  textMutedColor: '#5C6779',
+};
+
+const FALLBACK_SITE_SETTINGS: SiteSettings = {
+  firmName: 'DILF COMPANYDOCX PRIVATE LIMITED',
+  tagline: 'Your Trusted Legal & Accounting Partner',
+  heroHeading: 'Commanding Legal Counsel & Accounting Precision for Growing Enterprises.',
+  heroSubheading:
+    'Corporate incorporation, statutory filings, IPR, licensing, GST, taxation, and financial advisory delivered from Anna Salai, Chennai across India.',
+  heroImageUrl: ASSET_IMAGES.royalHero,
+  logoUrl: ASSET_IMAGES.logo,
+  ...DEFAULT_THEME_PALETTE,
+  surfaceTheme: 'ivory',
+  phone: '+91 8870002141 / 42 / 37 / 10',
+  whatsapp: '918870002141',
+  email: 'admin@companydocx.com',
+  address: 'No. 623, Anna Salai, Thousand Lights, Chennai - 600006.',
+  website: 'https://companydocx.com',
+  reviewLink: '',
+  mapUrl:
+    'https://www.google.com/maps/search/?api=1&query=No.+623,+Anna+Salai,+Thousand+Lights,+Chennai+-+600006',
+  googleRatingLabel: '4.9 / 5.0',
+  officeHours: 'Mon – Sat: 9:30 AM – 7:00 PM',
+  aboutIntro:
+    'DILF COMPANYDOCX PRIVATE LIMITED provides end-to-end corporate registration, regulatory compliance, legal documentation, intellectual property, GST, taxation, and accounting advisory.',
+  mission:
+    'To deliver clear, timely, and compliant legal and financial execution for startups, SMEs, NGOs, and established enterprises.',
+  vision:
+    'To be the most trusted single-window corporate legal and accounting partner for ambitious businesses across India.',
+  announcementText: '',
+  hiddenServiceIds: [],
+  hiddenOfferIds: [],
+  hiddenClientIds: [],
+  hiddenReviewIds: [],
+};
 
 export interface SubmitEnquiryInput {
   customerName: string;
@@ -43,7 +105,7 @@ export interface AdminSessionInfo {
   username: string;
   email: string;
   role: 'admin';
-  authSource: 'env' | 'store';
+  authSource: 'env' | 'store' | 'google';
   createdAt: string;
   expiresAt: string;
   idleExpiresAt: string;
@@ -58,6 +120,8 @@ export interface AuthStatusInfo {
 
 interface AppDataContextValue {
   settings: SiteSettings;
+  categories: ServiceCategory[];
+  getCategoryById: (id: string) => ServiceCategory;
   allServices: ServiceItem[];
   publicServices: ServiceItem[];
   allOffers: OfferItem[];
@@ -80,11 +144,14 @@ interface AppDataContextValue {
   refreshAuthStatus: () => Promise<void>;
   setupAdminAccount: (username: string, email: string, password: string) => Promise<boolean>;
   signInAdminWithCredentials: (identifier: string, password: string) => Promise<boolean>;
+  signInAdminWithGoogle: () => Promise<boolean>;
   changeAdminPassword: (currentPassword: string, newPassword: string) => Promise<boolean>;
   signOutOtherSessions: () => Promise<number>;
   signOutAdmin: () => Promise<void>;
   refreshPublicData: () => Promise<void>;
   loadAdminData: () => Promise<void>;
+  saveCategory: (category: ServiceCategory) => Promise<void>;
+  deleteCategory: (categoryId: string) => Promise<void>;
   saveService: (service: ServiceItem) => Promise<void>;
   toggleServicePrice: (service: ServiceItem) => Promise<void>;
   toggleServiceActive: (service: ServiceItem) => Promise<void>;
@@ -103,6 +170,7 @@ interface AppDataContextValue {
   deleteEnquiry: (enquiryId: string) => Promise<void>;
   saveSiteSettings: (next: SiteSettings) => Promise<void>;
   resetSiteSettingsToDefaults: () => Promise<void>;
+  previewThemePalette: (palette: Partial<ThemePalette> | null) => void;
 }
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
@@ -114,17 +182,70 @@ const DEFAULT_AUTH_STATUS: AuthStatusInfo = {
   adminEmail: 'admin@companydocx.com',
 };
 
+function normalizeHex(val: unknown, fallback: string): string {
+  return typeof val === 'string' && isValidHexColor(val) ? val : fallback;
+}
+
 function normalizeSettings(raw: Partial<SiteSettings> | null | undefined): SiteSettings {
+  const primary = normalizeHex(raw?.primaryColor, DEFAULT_THEME_PALETTE.primaryColor);
+  const accent = normalizeHex(raw?.accentColor, DEFAULT_THEME_PALETTE.accentColor);
   return {
-    ...DEFAULT_SITE_SETTINGS,
+    ...FALLBACK_SITE_SETTINGS,
     ...(raw || {}),
-    mapUrl: raw?.mapUrl || DEFAULT_SITE_SETTINGS.mapUrl,
-    googleRatingLabel: raw?.googleRatingLabel || DEFAULT_SITE_SETTINGS.googleRatingLabel,
+    primaryColor: primary,
+    primaryDeepColor: normalizeHex(
+      raw?.primaryDeepColor,
+      raw?.primaryColor ? hexToDarkerShade(primary, 0.72) : DEFAULT_THEME_PALETTE.primaryDeepColor,
+    ),
+    accentColor: accent,
+    accentHoverColor: normalizeHex(
+      raw?.accentHoverColor,
+      raw?.accentColor ? hexToDarkerShade(accent, 0.85) : DEFAULT_THEME_PALETTE.accentHoverColor,
+    ),
+    canvasColor: normalizeHex(raw?.canvasColor, DEFAULT_THEME_PALETTE.canvasColor),
+    subtleSurfaceColor: normalizeHex(raw?.subtleSurfaceColor, DEFAULT_THEME_PALETTE.subtleSurfaceColor),
+    cardColor: normalizeHex(raw?.cardColor, DEFAULT_THEME_PALETTE.cardColor),
+    borderColor: normalizeHex(raw?.borderColor, DEFAULT_THEME_PALETTE.borderColor),
+    textPrimaryColor: normalizeHex(raw?.textPrimaryColor, DEFAULT_THEME_PALETTE.textPrimaryColor),
+    textSecondaryColor: normalizeHex(raw?.textSecondaryColor, DEFAULT_THEME_PALETTE.textSecondaryColor),
+    textMutedColor: normalizeHex(raw?.textMutedColor, DEFAULT_THEME_PALETTE.textMutedColor),
+    mapUrl: raw?.mapUrl || FALLBACK_SITE_SETTINGS.mapUrl,
+    googleRatingLabel: raw?.googleRatingLabel || FALLBACK_SITE_SETTINGS.googleRatingLabel,
     hiddenServiceIds: Array.isArray(raw?.hiddenServiceIds) ? raw.hiddenServiceIds : [],
     hiddenOfferIds: Array.isArray(raw?.hiddenOfferIds) ? raw.hiddenOfferIds : [],
     hiddenClientIds: Array.isArray(raw?.hiddenClientIds) ? raw.hiddenClientIds : [],
     hiddenReviewIds: Array.isArray(raw?.hiddenReviewIds) ? raw.hiddenReviewIds : [],
   };
+}
+
+function applyThemeToRoot(theme: ThemePalette): void {
+  const root = document.documentElement;
+  const primary = normalizeHex(theme.primaryColor, DEFAULT_THEME_PALETTE.primaryColor);
+  const primaryDeep = normalizeHex(theme.primaryDeepColor, hexToDarkerShade(primary, 0.72));
+  const accent = normalizeHex(theme.accentColor, DEFAULT_THEME_PALETTE.accentColor);
+  const accentHover = normalizeHex(theme.accentHoverColor, hexToDarkerShade(accent, 0.85));
+  const canvas = normalizeHex(theme.canvasColor, DEFAULT_THEME_PALETTE.canvasColor);
+  const subtle = normalizeHex(theme.subtleSurfaceColor, DEFAULT_THEME_PALETTE.subtleSurfaceColor);
+  const card = normalizeHex(theme.cardColor, DEFAULT_THEME_PALETTE.cardColor);
+  const border = normalizeHex(theme.borderColor, DEFAULT_THEME_PALETTE.borderColor);
+  const textPrimary = normalizeHex(theme.textPrimaryColor, DEFAULT_THEME_PALETTE.textPrimaryColor);
+  const textSecondary = normalizeHex(theme.textSecondaryColor, DEFAULT_THEME_PALETTE.textSecondaryColor);
+  const textMuted = normalizeHex(theme.textMutedColor, DEFAULT_THEME_PALETTE.textMutedColor);
+
+  root.style.setProperty('--brand-primary', primary);
+  root.style.setProperty('--brand-primary-deep', primaryDeep);
+  root.style.setProperty('--brand-primary-deep-rgb', hexToRgbCsv(primaryDeep, '3, 15, 31'));
+  root.style.setProperty('--brand-accent', accent);
+  root.style.setProperty('--brand-accent-rgb', hexToRgbCsv(accent, '212, 165, 58'));
+  root.style.setProperty('--brand-accent-hover', accentHover);
+  root.style.setProperty('--brand-accent-soft', hexToLighterShade(accent, 0.35));
+  root.style.setProperty('--surface-canvas', canvas);
+  root.style.setProperty('--surface-subtle', subtle);
+  root.style.setProperty('--surface-card', card);
+  root.style.setProperty('--surface-border', border);
+  root.style.setProperty('--text-primary', textPrimary);
+  root.style.setProperty('--text-secondary', textSecondary);
+  root.style.setProperty('--text-muted', textMuted);
 }
 
 async function parseJsonSafe(res: Response): Promise<Record<string, unknown>> {
@@ -137,7 +258,9 @@ async function parseJsonSafe(res: Response): Promise<Record<string, unknown>> {
 }
 
 export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [settings, setSettings] = useState<SiteSettings>(FALLBACK_SITE_SETTINGS);
+  const [previewOverride, setPreviewOverride] = useState<Partial<ThemePalette> | null>(null);
+  const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [serverServices, setServerServices] = useState<ServiceItem[]>([]);
   const [serverOffers, setServerOffers] = useState<OfferItem[]>([]);
   const [serverClients, setServerClients] = useState<ClientItem[]>([]);
@@ -158,15 +281,26 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const isAdmin = Boolean(adminSession && sessionTokenRef.current);
 
   useEffect(() => {
-    const root = document.documentElement;
-    const primary = isValidHexColor(settings.primaryColor) ? settings.primaryColor : '#051933';
-    const accent = isValidHexColor(settings.accentColor) ? settings.accentColor : '#D4A53A';
-    root.style.setProperty('--brand-primary', primary);
-    root.style.setProperty('--brand-primary-deep', hexToDarkerShade(primary, 0.72));
-    root.style.setProperty('--brand-accent', accent);
-    root.style.setProperty('--brand-accent-hover', hexToDarkerShade(accent, 0.85));
-    root.setAttribute('data-surface-theme', settings.surfaceTheme || 'ivory');
-  }, [settings.primaryColor, settings.accentColor, settings.surfaceTheme]);
+    const activeTheme: ThemePalette = {
+      primaryColor: previewOverride?.primaryColor ?? settings.primaryColor,
+      primaryDeepColor: previewOverride?.primaryDeepColor ?? settings.primaryDeepColor,
+      accentColor: previewOverride?.accentColor ?? settings.accentColor,
+      accentHoverColor: previewOverride?.accentHoverColor ?? settings.accentHoverColor,
+      canvasColor: previewOverride?.canvasColor ?? settings.canvasColor,
+      subtleSurfaceColor: previewOverride?.subtleSurfaceColor ?? settings.subtleSurfaceColor,
+      cardColor: previewOverride?.cardColor ?? settings.cardColor,
+      borderColor: previewOverride?.borderColor ?? settings.borderColor,
+      textPrimaryColor: previewOverride?.textPrimaryColor ?? settings.textPrimaryColor,
+      textSecondaryColor: previewOverride?.textSecondaryColor ?? settings.textSecondaryColor,
+      textMutedColor: previewOverride?.textMutedColor ?? settings.textMutedColor,
+    };
+    applyThemeToRoot(activeTheme);
+    document.documentElement.setAttribute('data-surface-theme', settings.surfaceTheme || 'custom');
+  }, [settings, previewOverride]);
+
+  const previewThemePalette = useCallback((palette: Partial<ThemePalette> | null) => {
+    setPreviewOverride(palette);
+  }, []);
 
   const clearSessionState = useCallback((message?: string) => {
     sessionTokenRef.current = null;
@@ -224,13 +358,14 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (data.settings && typeof data.settings === 'object') {
           setSettings(normalizeSettings(data.settings as Partial<SiteSettings>));
         }
+        if (Array.isArray(data.categories)) setCategories(data.categories as ServiceCategory[]);
         if (Array.isArray(data.services)) setServerServices(data.services as ServiceItem[]);
         if (Array.isArray(data.offers)) setServerOffers(data.offers as OfferItem[]);
         if (Array.isArray(data.clients)) setServerClients(data.clients as ClientItem[]);
         if (Array.isArray(data.reviews)) setServerReviews(data.reviews as ReviewItem[]);
       }
     } catch {
-      // Keep bundled defaults cleanly if server unreachable momentarily
+      // Keep neutral fallback settings if server is momentarily unreachable
     } finally {
       setLoadingPublic(false);
     }
@@ -249,6 +384,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (data.settings && typeof data.settings === 'object') {
         setSettings(normalizeSettings(data.settings as Partial<SiteSettings>));
       }
+      if (Array.isArray(data.categories)) setCategories(data.categories as ServiceCategory[]);
       if (Array.isArray(data.services)) setServerServices(data.services as ServiceItem[]);
       if (Array.isArray(data.offers)) setServerOffers(data.offers as OfferItem[]);
       if (Array.isArray(data.clients)) setServerClients(data.clients as ClientItem[]);
@@ -268,7 +404,6 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     void refreshAuthStatus();
   }, [refreshPublicData, refreshAuthStatus]);
 
-  // Periodically refresh enquiries & verify active session while signed into /admin
   useEffect(() => {
     if (!isAdmin) return;
     void loadAdminData();
@@ -287,73 +422,74 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => clearInterval(timer);
   }, [isAdmin, loadAdminData, adminFetch]);
 
-  // Merged public & admin lists
-  const allServices = useMemo(() => {
-    const map = new Map<string, ServiceItem>();
-    const hiddenSet = new Set(settings.hiddenServiceIds || []);
-    DEFAULT_SERVICES.forEach((s) => {
-      map.set(s.id, { ...s, active: hiddenSet.has(s.id) ? false : s.active, source: 'default' });
-    });
-    serverServices.forEach((fs) => {
-      if (fs.deleted) map.delete(fs.id);
-      else map.set(fs.id, { ...fs, source: 'server' });
-    });
-    return Array.from(map.values()).sort((a, b) => (a.sortOrder || 999) - (b.sortOrder || 999));
-  }, [serverServices, settings.hiddenServiceIds]);
+  const sortedCategories = useMemo(
+    () => [...categories].sort((a, b) => (a.sortOrder || 99) - (b.sortOrder || 99)),
+    [categories],
+  );
+
+  const getCategoryById = useCallback(
+    (id: string): ServiceCategory => {
+      const match = sortedCategories.find(
+        (c) => c.id.toUpperCase() === (id || '').toUpperCase(),
+      );
+      if (match) return match;
+      return {
+        id: id || 'GENERAL',
+        code: (id || 'GEN').toUpperCase().slice(0, 6),
+        name: id || 'General Services',
+        shortName: id || 'General',
+        description: '',
+        iconName: 'Briefcase',
+        defaultImage: ASSET_IMAGES.corporate,
+      };
+    },
+    [sortedCategories],
+  );
+
+  // Pure admin-managed lists (zero hardcoded defaults)
+  const allServices = useMemo(
+    () =>
+      serverServices
+        .filter((s) => !s.deleted)
+        .sort((a, b) => (a.sortOrder || 999) - (b.sortOrder || 999)),
+    [serverServices],
+  );
 
   const publicServices = useMemo(
     () => allServices.filter((s) => s.active && !s.deleted),
     [allServices],
   );
 
-  const allOffers = useMemo(() => {
-    const map = new Map<string, OfferItem>();
-    const hiddenSet = new Set(settings.hiddenOfferIds || []);
-    DEFAULT_OFFERS.forEach((o) => {
-      map.set(o.id, { ...o, active: hiddenSet.has(o.id) ? false : o.active, source: 'default' });
-    });
-    serverOffers.forEach((fo) => {
-      if (fo.deleted) map.delete(fo.id);
-      else map.set(fo.id, { ...fo, source: 'server' });
-    });
-    return Array.from(map.values());
-  }, [serverOffers, settings.hiddenOfferIds]);
+  const allOffers = useMemo(
+    () => serverOffers.filter((o) => !o.deleted),
+    [serverOffers],
+  );
 
   const publicOffers = useMemo(
     () => allOffers.filter((o) => o.active && !o.deleted && !isOfferExpired(o.validUntil)),
     [allOffers],
   );
 
-  const allClients = useMemo(() => {
-    const map = new Map<string, ClientItem>();
-    const hiddenSet = new Set(settings.hiddenClientIds || []);
-    DEFAULT_CLIENTS.forEach((c) => {
-      map.set(c.id, { ...c, active: hiddenSet.has(c.id) ? false : c.active, source: 'default' });
-    });
-    serverClients.forEach((fc) => {
-      if (fc.deleted) map.delete(fc.id);
-      else map.set(fc.id, { ...fc, source: 'server' });
-    });
-    return Array.from(map.values()).sort((a, b) => (a.sortOrder || 99) - (b.sortOrder || 99));
-  }, [serverClients, settings.hiddenClientIds]);
+  const allClients = useMemo(
+    () =>
+      serverClients
+        .filter((c) => !c.deleted)
+        .sort((a, b) => (a.sortOrder || 99) - (b.sortOrder || 99)),
+    [serverClients],
+  );
 
   const publicClients = useMemo(
     () => allClients.filter((c) => c.active && !c.deleted),
     [allClients],
   );
 
-  const allReviews = useMemo(() => {
-    const map = new Map<string, ReviewItem>();
-    const hiddenSet = new Set(settings.hiddenReviewIds || []);
-    DEFAULT_REVIEWS.forEach((r) => {
-      map.set(r.id, { ...r, active: hiddenSet.has(r.id) ? false : r.active, source: 'default' });
-    });
-    serverReviews.forEach((fr) => {
-      if (fr.deleted) map.delete(fr.id);
-      else map.set(fr.id, { ...fr, source: 'server' });
-    });
-    return Array.from(map.values()).sort((a, b) => (a.sortOrder || 99) - (b.sortOrder || 99));
-  }, [serverReviews, settings.hiddenReviewIds]);
+  const allReviews = useMemo(
+    () =>
+      serverReviews
+        .filter((r) => !r.deleted)
+        .sort((a, b) => (a.sortOrder || 99) - (b.sortOrder || 99)),
+    [serverReviews],
+  );
 
   const publicReviews = useMemo(
     () => allReviews.filter((r) => r.active && !r.deleted),
@@ -435,6 +571,59 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [],
   );
 
+  const signInAdminWithGoogle = useCallback(async (): Promise<boolean> => {
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      const idToken = await cred.user.getIdToken(true);
+      const res = await fetch('/api/auth/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      });
+      const data = await parseJsonSafe(res);
+      // Clear Firebase client cache after exchanging for our server-verified in-memory session
+      await signOut(auth).catch(() => undefined);
+      if (!res.ok) {
+        setAuthError(
+          typeof data.error === 'string'
+            ? data.error
+            : 'Google Sign-In could not be verified. Please try again.',
+        );
+        return false;
+      }
+      if (typeof data.token === 'string' && data.session && typeof data.session === 'object') {
+        sessionTokenRef.current = data.token;
+        setAdminSession(data.session as AdminSessionInfo);
+        return true;
+      }
+      setAuthError('Unexpected response from authentication server.');
+      return false;
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return false;
+      }
+      if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        setAuthError(
+          `Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains to enable Google Sign-In here, or sign in with your username and password above.`,
+        );
+        return false;
+      }
+      if (code === 'auth/popup-blocked') {
+        setAuthError('Your browser blocked the Google sign-in popup. Please allow popups and try again.');
+        return false;
+      }
+      setAuthError('Google Sign-In failed. Please try again or use your username and password.');
+      return false;
+    }
+  }, []);
+
   const changeAdminPassword = useCallback(
     async (currentPassword: string, newPassword: string): Promise<boolean> => {
       setAuthError(null);
@@ -495,7 +684,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [clearSessionState]);
 
-  // --- Site Settings ---
+  // --- Site Settings & Full Website Colour Theme ---
   const saveSiteSettings = useCallback(
     async (next: SiteSettings) => {
       const res = await adminFetch('/api/admin/settings', {
@@ -506,46 +695,56 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (!res.ok) {
         throw new Error(typeof data.error === 'string' ? data.error : 'Failed to save settings.');
       }
-      if (data.settings && typeof data.settings === 'object') {
-        setSettings(normalizeSettings(data.settings as Partial<SiteSettings>));
-      } else {
-        setSettings(normalizeSettings(next));
-      }
+      const saved =
+        data.settings && typeof data.settings === 'object'
+          ? normalizeSettings(data.settings as Partial<SiteSettings>)
+          : normalizeSettings(next);
+      setSettings(saved);
+      setPreviewOverride(null);
     },
     [adminFetch],
   );
 
   const resetSiteSettingsToDefaults = useCallback(async () => {
     await saveSiteSettings({
-      ...DEFAULT_SITE_SETTINGS,
-      hiddenServiceIds: settings.hiddenServiceIds || [],
-      hiddenOfferIds: settings.hiddenOfferIds || [],
-      hiddenClientIds: settings.hiddenClientIds || [],
-      hiddenReviewIds: settings.hiddenReviewIds || [],
+      ...FALLBACK_SITE_SETTINGS,
+      hiddenServiceIds: [],
+      hiddenOfferIds: [],
+      hiddenClientIds: [],
+      hiddenReviewIds: [],
     });
-  }, [
-    saveSiteSettings,
-    settings.hiddenClientIds,
-    settings.hiddenOfferIds,
-    settings.hiddenReviewIds,
-    settings.hiddenServiceIds,
-  ]);
+  }, [saveSiteSettings]);
 
-  const syncHiddenId = useCallback(
-    async (
-      key: 'hiddenServiceIds' | 'hiddenOfferIds' | 'hiddenClientIds' | 'hiddenReviewIds',
-      id: string,
-      shouldHide: boolean,
-    ) => {
-      const current = new Set(settings[key] || []);
-      if (shouldHide && !current.has(id)) {
-        current.add(id);
-        await saveSiteSettings({ ...settings, [key]: Array.from(current) });
-      } else if (!shouldHide && current.delete(id)) {
-        await saveSiteSettings({ ...settings, [key]: Array.from(current) });
+  // --- Categories CRUD ---
+  const saveCategory = useCallback(
+    async (category: ServiceCategory) => {
+      const id = sanitizeId(category.id || category.code || slugify(category.name));
+      const res = await adminFetch(`/api/admin/categories/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...category, id }),
+      });
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to save category.');
       }
+      const saved = (data.category as ServiceCategory) || { ...category, id, source: 'server' };
+      setCategories((prev) => [...prev.filter((item) => item.id !== id), saved]);
     },
-    [saveSiteSettings, settings],
+    [adminFetch],
+  );
+
+  const deleteCategory = useCallback(
+    async (categoryId: string) => {
+      const res = await adminFetch(`/api/admin/categories/${encodeURIComponent(categoryId)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const data = await parseJsonSafe(res);
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete category.');
+      }
+      setCategories((prev) => prev.filter((item) => item.id !== categoryId));
+    },
+    [adminFetch],
   );
 
   // --- Services CRUD ---
@@ -562,11 +761,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       const saved = (data.service as ServiceItem) || { ...service, id, deleted: false, source: 'server' };
       setServerServices((prev) => [...prev.filter((item) => item.id !== id), saved]);
-      if (DEFAULT_SERVICES.some((d) => d.id === id)) {
-        await syncHiddenId('hiddenServiceIds', id, !saved.active);
-      }
     },
-    [adminFetch, syncHiddenId],
+    [adminFetch],
   );
 
   const toggleServicePrice = useCallback(
@@ -586,33 +782,16 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const deleteService = useCallback(
     async (service: ServiceItem) => {
       const id = service.id;
-      const isDefault = DEFAULT_SERVICES.some((d) => d.id === id);
-      if (isDefault) {
-        const res = await adminFetch(`/api/admin/services/${encodeURIComponent(id)}`, {
-          method: 'PUT',
-          body: JSON.stringify({ ...service, id, active: false, deleted: true }),
-        });
+      const res = await adminFetch(`/api/admin/services/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
         const data = await parseJsonSafe(res);
-        if (!res.ok) {
-          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete service.');
-        }
-        await syncHiddenId('hiddenServiceIds', id, true);
-        setServerServices((prev) => [
-          ...prev.filter((item) => item.id !== id),
-          { ...service, active: false, deleted: true, source: 'server' },
-        ]);
-      } else {
-        const res = await adminFetch(`/api/admin/services/${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-        });
-        if (!res.ok) {
-          const data = await parseJsonSafe(res);
-          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete service.');
-        }
-        setServerServices((prev) => prev.filter((item) => item.id !== id));
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete service.');
       }
+      setServerServices((prev) => prev.filter((item) => item.id !== id));
     },
-    [adminFetch, syncHiddenId],
+    [adminFetch],
   );
 
   // --- Offers CRUD ---
@@ -629,11 +808,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       const saved = (data.offer as OfferItem) || { ...offer, id, deleted: false, source: 'server' };
       setServerOffers((prev) => [...prev.filter((item) => item.id !== id), saved]);
-      if (DEFAULT_OFFERS.some((d) => d.id === id)) {
-        await syncHiddenId('hiddenOfferIds', id, !saved.active);
-      }
     },
-    [adminFetch, syncHiddenId],
+    [adminFetch],
   );
 
   const toggleOfferActive = useCallback(
@@ -646,33 +822,16 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const deleteOffer = useCallback(
     async (offer: OfferItem) => {
       const id = offer.id;
-      const isDefault = DEFAULT_OFFERS.some((d) => d.id === id);
-      if (isDefault) {
-        const res = await adminFetch(`/api/admin/offers/${encodeURIComponent(id)}`, {
-          method: 'PUT',
-          body: JSON.stringify({ ...offer, id, active: false, deleted: true }),
-        });
-        if (!res.ok) {
-          const data = await parseJsonSafe(res);
-          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete offer.');
-        }
-        await syncHiddenId('hiddenOfferIds', id, true);
-        setServerOffers((prev) => [
-          ...prev.filter((item) => item.id !== id),
-          { ...offer, active: false, deleted: true, source: 'server' },
-        ]);
-      } else {
-        const res = await adminFetch(`/api/admin/offers/${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-        });
-        if (!res.ok) {
-          const data = await parseJsonSafe(res);
-          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete offer.');
-        }
-        setServerOffers((prev) => prev.filter((item) => item.id !== id));
+      const res = await adminFetch(`/api/admin/offers/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const data = await parseJsonSafe(res);
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete offer.');
       }
+      setServerOffers((prev) => prev.filter((item) => item.id !== id));
     },
-    [adminFetch, syncHiddenId],
+    [adminFetch],
   );
 
   // --- Clients CRUD ---
@@ -691,11 +850,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const saved =
         (data.client as ClientItem) || { ...client, id, initials, deleted: false, source: 'server' };
       setServerClients((prev) => [...prev.filter((item) => item.id !== id), saved]);
-      if (DEFAULT_CLIENTS.some((d) => d.id === id)) {
-        await syncHiddenId('hiddenClientIds', id, !saved.active);
-      }
     },
-    [adminFetch, syncHiddenId],
+    [adminFetch],
   );
 
   const toggleClientActive = useCallback(
@@ -708,33 +864,16 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const deleteClient = useCallback(
     async (client: ClientItem) => {
       const id = client.id;
-      const isDefault = DEFAULT_CLIENTS.some((d) => d.id === id);
-      if (isDefault) {
-        const res = await adminFetch(`/api/admin/clients/${encodeURIComponent(id)}`, {
-          method: 'PUT',
-          body: JSON.stringify({ ...client, id, active: false, deleted: true }),
-        });
-        if (!res.ok) {
-          const data = await parseJsonSafe(res);
-          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete client.');
-        }
-        await syncHiddenId('hiddenClientIds', id, true);
-        setServerClients((prev) => [
-          ...prev.filter((item) => item.id !== id),
-          { ...client, active: false, deleted: true, source: 'server' },
-        ]);
-      } else {
-        const res = await adminFetch(`/api/admin/clients/${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-        });
-        if (!res.ok) {
-          const data = await parseJsonSafe(res);
-          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete client.');
-        }
-        setServerClients((prev) => prev.filter((item) => item.id !== id));
+      const res = await adminFetch(`/api/admin/clients/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const data = await parseJsonSafe(res);
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete client.');
       }
+      setServerClients((prev) => prev.filter((item) => item.id !== id));
     },
-    [adminFetch, syncHiddenId],
+    [adminFetch],
   );
 
   // --- Reviews CRUD ---
@@ -751,11 +890,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       const saved = (data.review as ReviewItem) || { ...review, id, deleted: false, source: 'server' };
       setServerReviews((prev) => [...prev.filter((item) => item.id !== id), saved]);
-      if (DEFAULT_REVIEWS.some((d) => d.id === id)) {
-        await syncHiddenId('hiddenReviewIds', id, !saved.active);
-      }
     },
-    [adminFetch, syncHiddenId],
+    [adminFetch],
   );
 
   const toggleReviewActive = useCallback(
@@ -768,33 +904,16 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const deleteReview = useCallback(
     async (review: ReviewItem) => {
       const id = review.id;
-      const isDefault = DEFAULT_REVIEWS.some((d) => d.id === id);
-      if (isDefault) {
-        const res = await adminFetch(`/api/admin/reviews/${encodeURIComponent(id)}`, {
-          method: 'PUT',
-          body: JSON.stringify({ ...review, id, active: false, deleted: true }),
-        });
-        if (!res.ok) {
-          const data = await parseJsonSafe(res);
-          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete review.');
-        }
-        await syncHiddenId('hiddenReviewIds', id, true);
-        setServerReviews((prev) => [
-          ...prev.filter((item) => item.id !== id),
-          { ...review, active: false, deleted: true, source: 'server' },
-        ]);
-      } else {
-        const res = await adminFetch(`/api/admin/reviews/${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-        });
-        if (!res.ok) {
-          const data = await parseJsonSafe(res);
-          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete review.');
-        }
-        setServerReviews((prev) => prev.filter((item) => item.id !== id));
+      const res = await adminFetch(`/api/admin/reviews/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const data = await parseJsonSafe(res);
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete review.');
       }
+      setServerReviews((prev) => prev.filter((item) => item.id !== id));
     },
-    [adminFetch, syncHiddenId],
+    [adminFetch],
   );
 
   // --- Enquiries ---
@@ -877,6 +996,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     <AppDataContext.Provider
       value={{
         settings,
+        categories: sortedCategories,
+        getCategoryById,
         allServices,
         publicServices,
         allOffers,
@@ -899,11 +1020,14 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         refreshAuthStatus,
         setupAdminAccount,
         signInAdminWithCredentials,
+        signInAdminWithGoogle,
         changeAdminPassword,
         signOutOtherSessions,
         signOutAdmin,
         refreshPublicData,
         loadAdminData,
+        saveCategory,
+        deleteCategory,
         saveService,
         toggleServicePrice,
         toggleServiceActive,
@@ -922,6 +1046,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         deleteEnquiry,
         saveSiteSettings,
         resetSiteSettingsToDefaults,
+        previewThemePalette,
       }}
     >
       {children}

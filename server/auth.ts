@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Request, Response, NextFunction } from 'express';
 
 export interface AdminCredentialRecord {
@@ -15,7 +17,7 @@ export interface AdminSessionUser {
   username: string;
   email: string;
   role: 'admin';
-  authSource: 'env' | 'store';
+  authSource: 'env' | 'store' | 'google';
   createdAt: string;
   expiresAt: string;
   idleExpiresAt: string;
@@ -80,6 +82,7 @@ export function isValidAdminIdentifier(input: string, stored?: AdminCredentialRe
     DEFAULT_ADMIN_EMAIL.toLowerCase(),
     'companydocx',
     'admin@companydocx.com',
+    'aadmin@companydocx.com',
     'logaprasath@companydocx.com',
   ]);
   if (stored) {
@@ -189,7 +192,7 @@ pruneTimer.unref();
 export function createAdminSession(params: {
   username: string;
   email: string;
-  authSource: 'env' | 'store';
+  authSource: 'env' | 'store' | 'google';
 }): { token: string; session: AdminSessionUser } {
   pruneExpiredSessions();
   const rawToken = crypto.randomBytes(SESSION_TOKEN_BYTES).toString('base64url');
@@ -359,4 +362,137 @@ export function recordLoginFailure(req: Request, identifier: string): void {
 export function clearLoginFailures(req: Request, identifier: string): void {
   loginBuckets.delete(getClientRateKey(req));
   loginBuckets.delete(getClientRateKey(req, identifier));
+}
+
+// --- Server-Side Google / Firebase ID Token Verification ---
+interface FirebaseClientConfig {
+  projectId: string;
+  apiKey: string;
+}
+
+let cachedFirebaseCfg: FirebaseClientConfig | null | undefined;
+
+function loadFirebaseClientConfig(): FirebaseClientConfig | null {
+  if (cachedFirebaseCfg !== undefined) return cachedFirebaseCfg;
+  try {
+    const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    if (!fs.existsSync(cfgPath)) {
+      cachedFirebaseCfg = null;
+      return null;
+    }
+    const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as Partial<FirebaseClientConfig>;
+    if (
+      typeof parsed.projectId === 'string' &&
+      parsed.projectId.trim() &&
+      typeof parsed.apiKey === 'string' &&
+      parsed.apiKey.trim()
+    ) {
+      cachedFirebaseCfg = {
+        projectId: parsed.projectId.trim(),
+        apiKey: parsed.apiKey.trim(),
+      };
+      return cachedFirebaseCfg;
+    }
+  } catch {
+    // Fail closed if config cannot be read
+  }
+  cachedFirebaseCfg = null;
+  return null;
+}
+
+export function getAuthorizedAdminEmails(stored?: AdminCredentialRecord | null): Set<string> {
+  const allowed = new Set<string>([
+    'logaprasath@companydocx.com',
+    'admin@companydocx.com',
+    'aadmin@companydocx.com',
+  ]);
+  if (DEFAULT_ADMIN_EMAIL.includes('@')) allowed.add(DEFAULT_ADMIN_EMAIL.toLowerCase());
+  if (stored?.email && stored.email.includes('@')) allowed.add(stored.email.toLowerCase());
+  return allowed;
+}
+
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const padded = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const decoded = Buffer.from(padded, 'base64').toString('utf8');
+    const parsed = JSON.parse(decoded);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface VerifiedGoogleIdentity {
+  email: string;
+  displayName: string;
+}
+
+export async function verifyGoogleFirebaseIdToken(
+  idToken: string,
+): Promise<{ ok: true; identity: VerifiedGoogleIdentity } | { ok: false; status: number; error: string }> {
+  if (typeof idToken !== 'string' || idToken.length < 100 || idToken.length > 8192) {
+    return { ok: false, status: 400, error: 'Invalid Google sign-in token.' };
+  }
+  const cfg = loadFirebaseClientConfig();
+  if (!cfg) {
+    return { ok: false, status: 503, error: 'Google Sign-In is not configured on this server.' };
+  }
+
+  // Verify aud/iss claims match our exact Firebase project before lookup
+  const claims = decodeJwtPayload(idToken);
+  const expectedIssuer = `https://securetoken.google.com/${cfg.projectId}`;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (
+    !claims ||
+    claims.aud !== cfg.projectId ||
+    claims.iss !== expectedIssuer ||
+    typeof claims.exp !== 'number' ||
+    claims.exp <= nowSec
+  ) {
+    return { ok: false, status: 401, error: 'Google sign-in token is invalid or expired.' };
+  }
+
+  try {
+    const lookupRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(cfg.apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      },
+    );
+    if (!lookupRes.ok) {
+      return { ok: false, status: 401, error: 'Could not verify Google sign-in token with Google.' };
+    }
+    const data = (await lookupRes.json()) as {
+      users?: Array<{
+        email?: string;
+        emailVerified?: boolean;
+        displayName?: string;
+        disabled?: boolean;
+        providerUserInfo?: Array<{ providerId?: string }>;
+      }>;
+    };
+    const user = data.users?.[0];
+    if (!user || user.disabled === true || !user.email || user.emailVerified !== true) {
+      return { ok: false, status: 401, error: 'Your Google account email must be verified.' };
+    }
+    const hasGoogleProvider = Array.isArray(user.providerUserInfo)
+      ? user.providerUserInfo.some((p) => p.providerId === 'google.com')
+      : false;
+    if (!hasGoogleProvider) {
+      return { ok: false, status: 403, error: 'Please sign in with a Google account.' };
+    }
+    return {
+      ok: true,
+      identity: {
+        email: user.email.trim().toLowerCase(),
+        displayName: (user.displayName || '').trim().slice(0, 80),
+      },
+    };
+  } catch {
+    return { ok: false, status: 502, error: 'Unable to reach Google authentication servers right now.' };
+  }
 }

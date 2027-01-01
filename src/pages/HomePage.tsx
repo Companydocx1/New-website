@@ -15,7 +15,6 @@ import {
   X,
 } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
-import { SERVICE_CATEGORIES } from '../data/categories';
 import { CategoryId } from '../types';
 import { SafeImage } from '../components/SafeImage';
 import { IconMapper } from '../components/IconMapper';
@@ -43,7 +42,7 @@ const HOME_FAQS = [
   },
   {
     q: 'How do I know which documents are required before starting?',
-    a: 'Visit our Required Documents page to search any of our 70+ services, review the exact document checklist, tick off items you already have ready, and download a formatted PDF checklist directly.',
+    a: 'Visit our Required Documents page to search any of our published services, review the exact document checklist, tick off items you already have ready, and download a formatted PDF checklist directly.',
   },
   {
     q: 'Are government fees separate from professional charges?',
@@ -56,7 +55,8 @@ const HOME_FAQS = [
 ];
 
 export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
-  const { settings, publicServices, publicOffers, publicClients, publicReviews } = useAppData();
+  const { settings, categories, publicServices, publicOffers, publicClients, publicReviews } =
+    useAppData();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [activeDivision, setActiveDivision] = useState<CategoryId | 'FEATURED'>('FEATURED');
   const [lightboxImage, setLightboxImage] = useState<{ src: string; alt: string } | null>(null);
@@ -78,20 +78,19 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
   const marqueeCategories = [
     {
-      cat: SERVICE_CATEGORIES[0],
-      image: ASSET_IMAGES.corporate,
+      cat: categories[0],
+      image: categories[0]?.defaultImage || ASSET_IMAGES.corporate,
       alt: 'Corporate incorporation deeds and legal advisory desk',
     },
     {
-      cat: SERVICE_CATEGORIES[4],
-      image: ASSET_IMAGES.accounting,
+      cat: categories[4] || categories[1],
+      image: (categories[4] || categories[1])?.defaultImage || ASSET_IMAGES.accounting,
       alt: 'GST, tax, and financial accounting studio ledger',
     },
   ].filter((entry) => Boolean(entry.cat));
 
-  const remainingCategories = SERVICE_CATEGORIES.filter(
-    (c) => c.id !== SERVICE_CATEGORIES[0]?.id && c.id !== SERVICE_CATEGORIES[4]?.id,
-  );
+  const marqueeIds = new Set(marqueeCategories.map((m) => m.cat?.id));
+  const remainingCategories = categories.filter((c) => !marqueeIds.has(c.id));
 
   const telHref = `tel:${normalizeDigitsForTel(settings.phone)}`;
   const waHref = buildWhatsAppUrl(
@@ -121,14 +120,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             alt={`${settings.firmName} Law and Accounting Chamber in Thousand Lights, Chennai`}
             className="w-full h-full object-cover object-center scale-[1.01]"
           />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(108deg, rgba(3, 15, 31, 0.96) 0%, rgba(5, 25, 51, 0.88) 46%, rgba(3, 15, 31, 0.62) 100%)',
-            }}
-          />
+          <div aria-hidden="true" className="absolute inset-0 royal-hero-overlay" />
         </div>
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16 lg:pt-24 lg:pb-24">
@@ -260,8 +252,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
         <div className="relative border-t border-[var(--brand-accent)]/50 bg-[var(--brand-primary)]/95 backdrop-blur-sm">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-white/12">
             {[
-              { value: `${SERVICE_CATEGORIES.length} Divisions`, label: 'Corporate, Legal, Tax & IPR' },
-              { value: `${publicServices.length}+ Services`, label: 'Under One Executive Roof' },
+              { value: `${categories.length} Divisions`, label: 'Corporate, Legal, Tax & IPR' },
+              { value: `${publicServices.length} Services`, label: 'Managed in One Executive Portal' },
               { value: 'Itemized Fees', label: 'Transparent Statutory & Legal Pricing' },
               { value: 'Pan-India Desk', label: 'Headquartered at Anna Salai, Chennai' },
             ].map((item, i) => (
@@ -342,42 +334,55 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           })}
         </div>
 
-        {/* Remaining 8 Divisions Crisp Royal Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--surface-border)] border border-[var(--surface-border)] shadow-xs">
-          {remainingCategories.map((cat) => {
-            const count = publicServices.filter((s) => s.categoryId === cat.id).length;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => onNavigate(`/services?category=${cat.id}`)}
-                className="bg-white hover:bg-[var(--brand-primary)] p-6 sm:p-7 text-left transition-colors cursor-pointer group flex flex-col justify-between min-h-[168px]"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-4">
-                    <span className="w-10 h-10 bg-[var(--surface-subtle)] group-hover:bg-[var(--brand-accent)]/20 border border-[var(--surface-border)] group-hover:border-[var(--brand-accent)]/60 flex items-center justify-center transition-colors">
-                      <IconMapper
-                        name={cat.iconName}
-                        className="w-5 h-5 text-[var(--brand-accent-hover)] group-hover:text-[var(--brand-accent)] transition-colors"
-                        strokeWidth={1.7}
-                      />
-                    </span>
-                    <span className="font-mono-data text-[11px] font-semibold text-[var(--text-muted)] group-hover:text-[var(--brand-accent)] transition-colors">
-                      {cat.code} · {count}
-                    </span>
+        {/* Remaining Divisions Crisp Royal Grid */}
+        {remainingCategories.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--surface-border)] border border-[var(--surface-border)] shadow-xs">
+            {remainingCategories.map((cat) => {
+              const count = publicServices.filter((s) => s.categoryId === cat.id).length;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => onNavigate(`/services?category=${encodeURIComponent(cat.id)}`)}
+                  className="bg-[var(--surface-card)] hover:bg-[var(--brand-primary)] p-6 sm:p-7 text-left transition-colors cursor-pointer group flex flex-col justify-between min-h-[168px]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                      <span className="w-10 h-10 bg-[var(--surface-subtle)] group-hover:bg-[var(--brand-accent)]/20 border border-[var(--surface-border)] group-hover:border-[var(--brand-accent)]/60 flex items-center justify-center transition-colors">
+                        <IconMapper
+                          name={cat.iconName}
+                          className="w-5 h-5 text-[var(--brand-accent-hover)] group-hover:text-[var(--brand-accent)] transition-colors"
+                          strokeWidth={1.7}
+                        />
+                      </span>
+                      <span className="font-mono-data text-[11px] font-semibold text-[var(--text-muted)] group-hover:text-[var(--brand-accent)] transition-colors">
+                        {cat.code} · {count}
+                      </span>
+                    </div>
+                    <h3 className="font-display text-lg font-bold text-[var(--brand-primary)] group-hover:text-white leading-snug transition-colors">
+                      {cat.name}
+                    </h3>
                   </div>
-                  <h3 className="font-display text-lg font-bold text-[var(--brand-primary)] group-hover:text-white leading-snug transition-colors">
-                    {cat.name}
-                  </h3>
-                </div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.06em] text-[var(--brand-primary)] group-hover:text-[var(--brand-accent)] mt-5 transition-colors">
-                  Explore
-                  <ArrowRight className="w-3.5 h-3.5 text-[var(--brand-accent)] transition-transform group-hover:translate-x-0.5" />
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.06em] text-[var(--brand-primary)] group-hover:text-[var(--brand-accent)] mt-5 transition-colors">
+                    Explore
+                    <ArrowRight className="w-3.5 h-3.5 text-[var(--brand-accent)] transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {categories.length === 0 && (
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] border-t-2 border-t-[var(--brand-accent)] p-10 text-center">
+            <p className="font-display text-xl font-bold text-[var(--brand-primary)] mb-2">
+              Practice divisions are managed by the Administrator
+            </p>
+            <p className="text-sm text-[var(--text-secondary)] max-w-lg mx-auto">
+              Sign in at the Admin Portal to add, edit, reorder, or remove categories and services.
+            </p>
+          </div>
+        )}
       </section>
 
       {/* FEATURED SERVICES LEDGER WITH INTERACTIVE DIVISION FILTER */}
@@ -423,7 +428,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 <span className="absolute left-0 right-0 bottom-0 h-[3px] bg-[var(--brand-accent)]" />
               )}
             </button>
-            {SERVICE_CATEGORIES.slice(0, 6).map((cat) => {
+            {categories.slice(0, 6).map((cat) => {
               const active = activeDivision === cat.id;
               return (
                 <button
@@ -546,13 +551,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               alt={`${settings.firmName} executive chamber library`}
               className="w-full h-full object-cover opacity-30"
             />
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(3,15,31,0.92) 0%, rgba(3,15,31,0.82) 50%, rgba(3,15,31,0.96) 100%)',
-              }}
-            />
+            <div aria-hidden="true" className="absolute inset-0 royal-hero-overlay" />
           </div>
 
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

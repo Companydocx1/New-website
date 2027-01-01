@@ -85,7 +85,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-semibold text-[#061D38]">
+          <h2 className="font-display text-2xl font-semibold text-[var(--brand-primary)]">
             Our Clients Management
           </h2>
           <p className="text-xs text-slate-600 mt-0.5">
@@ -99,16 +99,16 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
             setIsNew(true);
             setEditing(emptyClient((allClients.length + 1) * 10));
           }}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-[#061D38] text-white hover:bg-[#0A2B52] rounded-sm cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] rounded-sm cursor-pointer whitespace-nowrap"
         >
-          <Plus className="w-4 h-4 text-[#C99A32]" />
+          <Plus className="w-4 h-4 text-[var(--brand-accent)]" />
           Add Client
         </button>
       </div>
 
       {allClients.length === 0 ? (
-        <div className="bg-white border border-[#E2E6EC] p-12 text-center">
-          <h3 className="font-display text-lg font-semibold text-[#061D38] mb-1">
+        <div className="bg-white border border-[var(--surface-border)] p-12 text-center">
+          <h3 className="font-display text-lg font-semibold text-[var(--brand-primary)] mb-1">
             No clients added yet
           </h3>
           <p className="text-xs text-slate-500">Click &ldquo;Add Client&rdquo; to showcase an organization.</p>
@@ -116,10 +116,10 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {allClients.map((client) => (
-            <div key={client.id} className="bg-white border border-[#E2E6EC] p-5 flex flex-col">
+            <div key={client.id} className="bg-white border border-[var(--surface-border)] p-5 flex flex-col">
               <div className="flex items-start gap-3.5 mb-3">
                 {client.logoUrl ? (
-                  <div className="w-12 h-12 rounded-sm border border-[#E2E6EC] bg-white p-1 shrink-0 overflow-hidden">
+                  <div className="w-12 h-12 rounded-sm border border-[var(--surface-border)] bg-white p-1 shrink-0 overflow-hidden">
                     <SafeImage
                       src={client.logoUrl}
                       alt={client.name}
@@ -127,12 +127,12 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
                     />
                   </div>
                 ) : (
-                  <span className="w-12 h-12 rounded-sm bg-[#061D38] text-[#C99A32] font-display font-bold text-sm flex items-center justify-center shrink-0">
+                  <span className="w-12 h-12 rounded-sm bg-[var(--brand-primary)] text-[var(--brand-accent)] font-display font-bold text-sm flex items-center justify-center shrink-0">
                     {client.initials || getInitials(client.name)}
                   </span>
                 )}
                 <div className="min-w-0">
-                  <h3 className="font-display text-base font-semibold text-[#061D38] leading-snug">
+                  <h3 className="font-display text-base font-semibold text-[var(--brand-primary)] leading-snug">
                     {client.name}
                   </h3>
                   <p className="text-xs text-slate-500">
@@ -145,7 +145,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
                 {client.servicesProvided}
               </p>
 
-              <div className="pt-3 border-t border-[#E2E6EC] flex items-center justify-between gap-2">
+              <div className="pt-3 border-t border-[var(--surface-border)] flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => handleToggle(client)}
@@ -165,7 +165,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
                       setIsNew(false);
                       setEditing({ ...client });
                     }}
-                    className="p-1.5 text-[#061D38] hover:bg-[#F4F6F9] border border-[#E2E6EC] rounded-sm cursor-pointer"
+                    className="p-1.5 text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] border border-[var(--surface-border)] rounded-sm cursor-pointer"
                     aria-label={`Edit ${client.name}`}
                   >
                     <Pencil className="w-3.5 h-3.5" />
@@ -191,8 +191,8 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
           role="dialog"
           aria-modal="true"
         >
-          <form onSubmit={handleSave} className="bg-white border border-[#E2E6EC] w-full max-w-xl my-8">
-            <div className="px-6 py-4 bg-[#061D38] text-white flex items-center justify-between">
+          <form onSubmit={handleSave} className="bg-white border border-[var(--surface-border)] w-full max-w-xl my-8">
+            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
               <h3 className="font-display text-xl font-semibold">
                 {isNew ? 'Add Client Organization' : `Edit Client: ${editing.name}`}
               </h3>
@@ -217,7 +217,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
                   value={editing.name}
                   onChange={(e) => setEditing({ ...editing, name: e.target.value })}
                   placeholder="e.g. Meridian Exports Pvt. Ltd."
-                  className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                  className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                 />
               </div>
 
@@ -232,7 +232,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
                     value={editing.initials}
                     onChange={(e) => setEditing({ ...editing, initials: e.target.value.toUpperCase() })}
                     placeholder="ME"
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm uppercase"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm uppercase"
                   />
                 </div>
                 <div>
@@ -245,7 +245,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
                     value={editing.entityType}
                     onChange={(e) => setEditing({ ...editing, entityType: e.target.value })}
                     placeholder="Company / LLP / NGO"
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm"
                   />
                 </div>
                 <div>
@@ -256,7 +256,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
                     value={editing.city}
                     onChange={(e) => setEditing({ ...editing, city: e.target.value })}
                     placeholder="Chennai"
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm"
                   />
                 </div>
               </div>
@@ -271,7 +271,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
                   value={editing.servicesProvided}
                   onChange={(e) => setEditing({ ...editing, servicesProvided: e.target.value })}
                   placeholder="Private Limited Incorporation, GST Monthly Filings, Trademark..."
-                  className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                  className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                 />
               </div>
 
@@ -289,7 +289,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
                     type="checkbox"
                     checked={editing.active}
                     onChange={(e) => setEditing({ ...editing, active: e.target.checked })}
-                    className="accent-[#061D38]"
+                    className="accent-[var(--brand-primary)]"
                   />
                   Visible on public website
                 </label>
@@ -301,24 +301,24 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
                     onChange={(e) =>
                       setEditing({ ...editing, sortOrder: Number(e.target.value) || 0 })
                     }
-                    className="w-16 px-2 py-1 border border-[#E2E6EC] rounded-sm tabular-nums"
+                    className="w-16 px-2 py-1 border border-[var(--surface-border)] rounded-sm tabular-nums"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-[#F4F6F9] border-t border-[#E2E6EC] flex justify-end gap-3">
+            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] bg-white rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-white rounded-sm cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 text-xs font-semibold bg-[#061D38] text-white rounded-sm cursor-pointer disabled:opacity-60"
+                className="px-5 py-2 text-xs font-semibold bg-[var(--brand-primary)] text-white rounded-sm cursor-pointer disabled:opacity-60"
               >
                 {saving ? 'Saving...' : 'Save Client'}
               </button>
@@ -333,8 +333,8 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[#E2E6EC] max-w-md w-full p-6">
-            <h3 className="font-display text-xl font-semibold text-[#061D38] mb-2">
+          <div className="bg-white border border-[var(--surface-border)] max-w-md w-full p-6">
+            <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Client?
             </h3>
             <p className="text-sm text-slate-600 mb-6">
@@ -344,7 +344,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] rounded-sm cursor-pointer"
               >
                 Cancel
               </button>

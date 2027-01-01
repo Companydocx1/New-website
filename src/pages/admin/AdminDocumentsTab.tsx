@@ -64,7 +64,7 @@ export const AdminDocumentsTab: React.FC<AdminDocumentsTabProps> = ({ onToast })
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="font-display text-2xl font-semibold text-[#061D38]">
+        <h2 className="font-display text-2xl font-semibold text-[var(--brand-primary)]">
           Required Documents Manager
         </h2>
         <p className="text-xs text-slate-600 mt-0.5">
@@ -73,18 +73,18 @@ export const AdminDocumentsTab: React.FC<AdminDocumentsTabProps> = ({ onToast })
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-4 bg-white border border-[#E2E6EC]">
-          <div className="p-3 border-b border-[#E2E6EC] relative">
+        <div className="lg:col-span-4 bg-white border border-[var(--surface-border)]">
+          <div className="p-3 border-b border-[var(--surface-border)] relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-6 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search service..."
-              className="w-full pl-9 pr-3 py-2 text-xs border border-[#E2E6EC] rounded-sm focus-ring"
+              className="w-full pl-9 pr-3 py-2 text-xs border border-[var(--surface-border)] rounded-sm focus-ring"
             />
           </div>
-          <div className="max-h-[540px] overflow-y-auto divide-y divide-[#E2E6EC]">
+          <div className="max-h-[540px] overflow-y-auto divide-y divide-[var(--surface-border)]">
             {filtered.map((s) => {
               const selected = activeService?.id === s.id;
               return (
@@ -93,11 +93,11 @@ export const AdminDocumentsTab: React.FC<AdminDocumentsTabProps> = ({ onToast })
                   type="button"
                   onClick={() => selectService(s.id)}
                   className={`w-full text-left px-4 py-3 text-xs cursor-pointer transition-colors ${
-                    selected ? 'bg-[#061D38] text-white' : 'hover:bg-[#F4F6F9] text-slate-800'
+                    selected ? 'bg-[var(--brand-primary)] text-white' : 'hover:bg-[var(--surface-subtle)] text-slate-800'
                   }`}
                 >
                   <div className="font-semibold truncate">{s.name}</div>
-                  <div className={selected ? 'text-[#C99A32]' : 'text-slate-500'}>
+                  <div className={selected ? 'text-[var(--brand-accent)]' : 'text-slate-500'}>
                     {s.requiredDocuments.length} checklist items
                   </div>
                 </button>
@@ -107,13 +107,13 @@ export const AdminDocumentsTab: React.FC<AdminDocumentsTabProps> = ({ onToast })
         </div>
 
         {activeService && (
-          <div className="lg:col-span-8 bg-white border border-[#E2E6EC] p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E2E6EC]">
+          <div className="lg:col-span-8 bg-white border border-[var(--surface-border)] p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--surface-border)]">
               <div>
-                <p className="text-[11px] font-medium text-[#C99A32] uppercase tracking-wider">
+                <p className="text-[11px] font-medium text-[var(--brand-accent)] uppercase tracking-wider">
                   Category {activeService.categoryId}
                 </p>
-                <h3 className="font-display text-xl font-semibold text-[#061D38]">
+                <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)]">
                   {activeService.name}
                 </h3>
               </div>
@@ -127,7 +127,7 @@ export const AdminDocumentsTab: React.FC<AdminDocumentsTabProps> = ({ onToast })
                       settings,
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#E2E6EC] text-[#061D38] hover:bg-[#F4F6F9] rounded-sm cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[var(--surface-border)] text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] rounded-sm cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Preview PDF
@@ -136,9 +136,9 @@ export const AdminDocumentsTab: React.FC<AdminDocumentsTabProps> = ({ onToast })
                   type="button"
                   onClick={handleSave}
                   disabled={saving || draftDocs === null}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#061D38] text-white hover:bg-[#0A2B52] rounded-sm cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] rounded-sm cursor-pointer disabled:opacity-50"
                 >
-                  <Save className="w-3.5 h-3.5 text-[#C99A32]" />
+                  <Save className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
                   {saving ? 'Saving...' : 'Save Checklist'}
                 </button>
               </div>
@@ -155,7 +155,7 @@ export const AdminDocumentsTab: React.FC<AdminDocumentsTabProps> = ({ onToast })
                     maxLength={260}
                     value={docItem}
                     onChange={(e) => updateDocument(idx, e.target.value)}
-                    className="flex-1 px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                    className="flex-1 px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                   />
                   <button
                     type="button"
@@ -169,7 +169,7 @@ export const AdminDocumentsTab: React.FC<AdminDocumentsTabProps> = ({ onToast })
               ))}
             </div>
 
-            <div className="pt-3 border-t border-[#E2E6EC] flex gap-2">
+            <div className="pt-3 border-t border-[var(--surface-border)] flex gap-2">
               <input
                 type="text"
                 value={newDoc}
@@ -181,12 +181,12 @@ export const AdminDocumentsTab: React.FC<AdminDocumentsTabProps> = ({ onToast })
                   }
                 }}
                 placeholder="Type a new required document (e.g. Cancelled Cheque)..."
-                className="flex-1 px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                className="flex-1 px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
               />
               <button
                 type="button"
                 onClick={addDocument}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#C99A32] text-[#061D38] hover:bg-[#B08524] rounded-sm cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[var(--brand-accent)] text-[var(--brand-primary)] hover:bg-[var(--brand-accent-hover)] rounded-sm cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" />
                 Add Item

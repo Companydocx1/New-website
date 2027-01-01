@@ -77,7 +77,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-semibold text-[#061D38]">
+          <h2 className="font-display text-2xl font-semibold text-[var(--brand-primary)]">
             Special Offers Management
           </h2>
           <p className="text-xs text-slate-600 mt-0.5">
@@ -91,9 +91,9 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
             setIsNew(true);
             setEditing(emptyOffer(first?.name || 'Private Limited Company', first?.id || ''));
           }}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-[#061D38] text-white hover:bg-[#0A2B52] rounded-sm cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] rounded-sm cursor-pointer whitespace-nowrap"
         >
-          <Plus className="w-4 h-4 text-[#C99A32]" />
+          <Plus className="w-4 h-4 text-[var(--brand-accent)]" />
           Add New Offer
         </button>
       </div>
@@ -103,26 +103,26 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
           const expired = isOfferExpired(offer.validUntil);
           const visiblePublicly = offer.active && !expired;
           return (
-            <div key={offer.id} className="bg-white border border-[#E2E6EC] flex flex-col">
-              <div className="relative h-36 bg-[#061D38] overflow-hidden">
+            <div key={offer.id} className="bg-white border border-[var(--surface-border)] flex flex-col">
+              <div className="relative h-36 bg-[var(--brand-primary)] overflow-hidden">
                 <SafeImage
                   src={offer.imageUrl}
                   alt={offer.title}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-                <span className="absolute bottom-2.5 left-3 text-xs font-medium text-[#C99A32]">
+                <span className="absolute bottom-2.5 left-3 text-xs font-medium text-[var(--brand-accent)]">
                   {visiblePublicly ? 'Live on Website' : expired ? 'Expired (Hidden)' : 'Paused (Hidden)'}
                 </span>
               </div>
 
               <div className="p-4 flex flex-col flex-1">
-                <h3 className="font-display text-lg font-semibold text-[#061D38] mb-1">
+                <h3 className="font-display text-lg font-semibold text-[var(--brand-primary)] mb-1">
                   {offer.title}
                 </h3>
                 <p className="text-xs text-slate-500 mb-2">{offer.serviceName}</p>
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="font-semibold text-[#061D38] tabular-nums">
+                  <span className="font-semibold text-[var(--brand-primary)] tabular-nums">
                     {formatINR(offer.offerPrice)}
                   </span>
                   <span className="text-xs text-slate-400 line-through tabular-nums">
@@ -133,7 +133,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
                   Valid until {formatDateDisplay(offer.validUntil)}
                 </p>
 
-                <div className="mt-auto pt-3 border-t border-[#E2E6EC] flex items-center justify-between gap-2">
+                <div className="mt-auto pt-3 border-t border-[var(--surface-border)] flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => handleToggle(offer)}
@@ -154,7 +154,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
                         setIsNew(false);
                         setEditing({ ...offer });
                       }}
-                      className="p-1.5 text-[#061D38] hover:bg-[#F4F6F9] border border-[#E2E6EC] rounded-sm cursor-pointer"
+                      className="p-1.5 text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] border border-[var(--surface-border)] rounded-sm cursor-pointer"
                       aria-label={`Edit ${offer.title}`}
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -183,9 +183,9 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
         >
           <form
             onSubmit={handleSave}
-            className="bg-white border border-[#E2E6EC] w-full max-w-2xl my-6"
+            className="bg-white border border-[var(--surface-border)] w-full max-w-2xl my-6"
           >
-            <div className="px-6 py-4 bg-[#061D38] text-white flex items-center justify-between">
+            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
               <h3 className="font-display text-xl font-semibold">
                 {isNew ? 'Add New Offer' : `Edit Offer: ${editing.title}`}
               </h3>
@@ -209,7 +209,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
                   maxLength={160}
                   value={editing.title}
                   onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                  className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                 />
               </div>
 
@@ -227,7 +227,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
                       serviceName: match?.name || editing.serviceName,
                     });
                   }}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm bg-white focus-ring"
+                  className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm bg-white focus-ring"
                 >
                   {allServices.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -249,7 +249,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
                     onChange={(e) =>
                       setEditing({ ...editing, originalPrice: Math.max(0, Number(e.target.value) || 0) })
                     }
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm tabular-nums"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm tabular-nums"
                   />
                 </div>
                 <div>
@@ -263,7 +263,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
                     onChange={(e) =>
                       setEditing({ ...editing, offerPrice: Math.max(0, Number(e.target.value) || 0) })
                     }
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm tabular-nums"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm tabular-nums"
                   />
                 </div>
                 <div>
@@ -275,7 +275,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
                     required
                     value={editing.validUntil}
                     onChange={(e) => setEditing({ ...editing, validUntil: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm"
+                    className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm"
                   />
                 </div>
               </div>
@@ -289,7 +289,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
                   maxLength={1000}
                   value={editing.description}
                   onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                  className="w-full px-3 py-2 text-sm border border-[var(--surface-border)] rounded-sm focus-ring"
                 />
               </div>
 
@@ -304,24 +304,24 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
                   type="checkbox"
                   checked={editing.active}
                   onChange={(e) => setEditing({ ...editing, active: e.target.checked })}
-                  className="accent-[#061D38]"
+                  className="accent-[var(--brand-primary)]"
                 />
                 Offer Active (visible publicly while before validity date)
               </label>
             </div>
 
-            <div className="px-6 py-4 bg-[#F4F6F9] border-t border-[#E2E6EC] flex justify-end gap-3">
+            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] bg-white rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-white rounded-sm cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 text-xs font-semibold bg-[#061D38] text-white hover:bg-[#0A2B52] rounded-sm cursor-pointer disabled:opacity-60"
+                className="px-5 py-2 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] rounded-sm cursor-pointer disabled:opacity-60"
               >
                 {saving ? 'Saving...' : 'Save Offer'}
               </button>
@@ -336,8 +336,8 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[#E2E6EC] max-w-md w-full p-6">
-            <h3 className="font-display text-xl font-semibold text-[#061D38] mb-2">
+          <div className="bg-white border border-[var(--surface-border)] max-w-md w-full p-6">
+            <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Offer?
             </h3>
             <p className="text-sm text-slate-600 mb-6">
@@ -347,7 +347,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] rounded-sm cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold border border-[var(--surface-border)] rounded-sm cursor-pointer"
               >
                 Cancel
               </button>

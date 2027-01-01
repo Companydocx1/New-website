@@ -99,7 +99,7 @@ function AppShell() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`Live chat with ${settings.firmName} on WhatsApp`}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 pl-2.5 pr-4 py-2 rounded-full bg-[#061D38] text-white border border-[#C99A32]/70 shadow-lg hover:bg-[#0A2B52] hover:border-[#C99A32] transition-colors"
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 pl-2.5 pr-4 py-2 rounded-full bg-[var(--brand-primary)] text-white border border-[var(--brand-accent)]/70 shadow-lg hover:bg-[var(--brand-primary-deep)] hover:border-[var(--brand-accent)] transition-colors"
       >
         <span className="w-8 h-8 rounded-full bg-[#16A34A] text-white flex items-center justify-center shrink-0">
           <MessageCircle className="w-4.5 h-4.5" />

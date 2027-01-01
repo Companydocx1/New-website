@@ -85,6 +85,7 @@ export const AdminSecurityTab: React.FC<AdminSecurityTabProps> = ({ onToast }) =
   };
 
   const isEnvManaged = adminSession?.authSource === 'env';
+  const isGoogleAuth = adminSession?.authSource === 'google';
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -99,7 +100,7 @@ export const AdminSecurityTab: React.FC<AdminSecurityTabProps> = ({ onToast }) =
       </div>
 
       {/* Active Session Details */}
-      <section className="bg-white border border-[#DDD5C4] border-t-2 border-t-[var(--brand-accent)] p-6 space-y-5">
+      <section className="bg-[var(--surface-card)] border border-[var(--surface-border)] border-t-2 border-t-[var(--brand-accent)] p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E7E1D6]">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-[var(--brand-primary)] text-[var(--brand-accent)] flex items-center justify-center shrink-0">
@@ -120,7 +121,7 @@ export const AdminSecurityTab: React.FC<AdminSecurityTabProps> = ({ onToast }) =
               type="button"
               disabled={busy}
               onClick={handleRevokeOthers}
-              className="px-3.5 py-2 text-xs font-semibold border border-[#DDD5C4] bg-white text-[var(--brand-primary)] hover:border-[var(--brand-primary)] cursor-pointer disabled:opacity-60"
+              className="px-3.5 py-2 text-xs font-semibold border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--brand-primary)] hover:border-[var(--brand-primary)] cursor-pointer disabled:opacity-60"
             >
               Sign Out Other Sessions
             </button>
@@ -145,7 +146,11 @@ export const AdminSecurityTab: React.FC<AdminSecurityTabProps> = ({ onToast }) =
           <div className="bg-[var(--surface-canvas)] border border-[#E7E1D6] p-3.5">
             <span className="block text-slate-500 mb-1">Credential Source</span>
             <span className="font-semibold text-[var(--brand-primary)]">
-              {isEnvManaged ? 'Environment Secret' : 'Hashed Store (scrypt)'}
+              {isGoogleAuth
+                ? 'Google Account'
+                : isEnvManaged
+                  ? 'Environment Secret'
+                  : 'Hashed Store (scrypt)'}
             </span>
           </div>
           <div className="bg-[var(--surface-canvas)] border border-[#E7E1D6] p-3.5">
@@ -171,7 +176,7 @@ export const AdminSecurityTab: React.FC<AdminSecurityTabProps> = ({ onToast }) =
       </section>
 
       {/* Change Password */}
-      <section className="bg-white border border-[#DDD5C4] p-6 space-y-5">
+      <section className="bg-[var(--surface-card)] border border-[var(--surface-border)] p-6 space-y-5">
         <div className="flex items-center gap-2.5 pb-3 border-b border-[#E7E1D6]">
           <KeyRound className="w-4 h-4 text-[var(--brand-accent)]" />
           <h3 className="font-display text-lg font-bold text-[var(--brand-primary)]">
@@ -179,7 +184,12 @@ export const AdminSecurityTab: React.FC<AdminSecurityTabProps> = ({ onToast }) =
           </h3>
         </div>
 
-        {isEnvManaged ? (
+        {isGoogleAuth ? (
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+            You are signed in with your verified Google account ({adminSession?.email}). Manage your
+            password and 2-Step Verification directly in your Google Account security settings.
+          </p>
+        ) : isEnvManaged ? (
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
             Your administrator password is currently controlled by the{' '}
             <span className="font-mono font-semibold text-[var(--brand-primary)]">
@@ -223,7 +233,7 @@ export const AdminSecurityTab: React.FC<AdminSecurityTabProps> = ({ onToast }) =
                   autoComplete="current-password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 pr-10 text-sm border border-[#DDD5C4] focus-ring"
+                  className="w-full px-3.5 py-2.5 pr-10 text-sm border border-[var(--surface-border)] focus-ring"
                   required
                 />
                 <button
@@ -251,7 +261,7 @@ export const AdminSecurityTab: React.FC<AdminSecurityTabProps> = ({ onToast }) =
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Min 10 chars, mix of cases, numbers & symbols"
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DDD5C4] focus-ring"
+                className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] focus-ring"
                 required
               />
               {newPassword && (
@@ -282,7 +292,7 @@ export const AdminSecurityTab: React.FC<AdminSecurityTabProps> = ({ onToast }) =
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DDD5C4] focus-ring"
+                className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] focus-ring"
                 required
               />
             </div>

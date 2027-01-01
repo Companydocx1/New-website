@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { CategoryId } from '../types';
 import { useAppData } from '../context/AppDataContext';
-import { SERVICE_CATEGORIES } from '../data/categories';
 import { EnquiryForm } from '../components/EnquiryForm';
 import { SafeImage } from '../components/SafeImage';
 import { ASSET_IMAGES, formatINR, getServiceCode, getShortTimeline } from '../lib/utils';
@@ -18,7 +17,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
   initialQuery = '',
   onNavigate,
 }) => {
-  const { publicServices } = useAppData();
+  const { publicServices, categories } = useAppData();
   const [selectedCategory, setSelectedCategory] = useState<CategoryId | 'ALL'>(
     initialCategory || 'ALL',
   );
@@ -40,7 +39,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
   const activeCategoryObj =
     selectedCategory === 'ALL'
       ? null
-      : SERVICE_CATEGORIES.find((c) => c.id === selectedCategory) || null;
+      : categories.find((c) => c.id === selectedCategory) || null;
 
   return (
     <div className="bg-[var(--surface-canvas)] text-[var(--text-primary)]">
@@ -52,14 +51,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
             alt="Executive law and accounting chamber"
             className="w-full h-full object-cover opacity-28"
           />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(108deg, rgba(3, 15, 31, 0.96) 0%, rgba(5, 25, 51, 0.88) 55%, rgba(3, 15, 31, 0.72) 100%)',
-            }}
-          />
+          <div aria-hidden="true" className="absolute inset-0 royal-hero-overlay" />
         </div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-18">
           <div className="flex items-center gap-3 mb-3.5">
@@ -74,8 +66,8 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
           </h1>
           <div className="w-20 royal-divider mb-4" aria-hidden="true" />
           <p className="text-base text-slate-200 max-w-2xl leading-relaxed">
-            Explore {publicServices.length} corporate, legal, intellectual property, NGO, GST, tax,
-            advisory, licensing, and digital services organized across 10 specialized divisions.
+            Explore {publicServices.length} corporate, legal, intellectual property, compliance, tax,
+            and advisory services{categories.length > 0 ? ` organized across ${categories.length} specialized divisions.` : '.'}
           </p>
         </div>
       </section>
@@ -127,7 +119,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                 <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-[var(--brand-accent)]" />
               )}
             </button>
-            {SERVICE_CATEGORIES.map((cat) => {
+            {categories.map((cat) => {
               const count = publicServices.filter((s) => s.categoryId === cat.id).length;
               const active = selectedCategory === cat.id;
               return (

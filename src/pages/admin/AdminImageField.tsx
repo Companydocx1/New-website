@@ -43,7 +43,7 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
       <label className="block text-xs font-semibold text-slate-700">{label}</label>
       <div className="flex flex-col sm:flex-row gap-4 items-start">
         <div
-          className={`${previewClassName} shrink-0 border border-[#E2E6EC] bg-[#F4F6F9] overflow-hidden`}
+          className={`${previewClassName} shrink-0 border border-[var(--surface-border)] bg-[var(--surface-subtle)] overflow-hidden`}
         >
           <SafeImage src={value} alt={label} className="w-full h-full object-cover" />
         </div>
@@ -58,7 +58,7 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
               }
             }}
             placeholder="Paste image URL or upload from device"
-            className="w-full px-3 py-2 text-xs border border-[#E2E6EC] rounded-sm bg-white text-slate-900 focus-ring"
+            className="w-full px-3 py-2 text-xs border border-[var(--surface-border)] rounded-sm bg-white text-slate-900 focus-ring"
           />
 
           <div className="flex flex-wrap items-center gap-2">
@@ -73,7 +73,7 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[#061D38]/25 text-[#061D38] hover:bg-[#F4F6F9] rounded-sm cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[var(--brand-primary)]/25 text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] rounded-sm cursor-pointer disabled:opacity-60"
             >
               <Upload className="w-3.5 h-3.5" />
               {busy ? 'Compressing...' : 'Upload Image'}
@@ -86,7 +86,7 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
                   if (e.target.value) onChange(e.target.value);
                 }}
                 aria-label="Choose preset corporate image"
-                className="px-2.5 py-1.5 text-xs border border-[#E2E6EC] bg-white text-slate-700 rounded-sm focus-ring"
+                className="px-2.5 py-1.5 text-xs border border-[var(--surface-border)] bg-white text-slate-700 rounded-sm focus-ring"
               >
                 <option value="">Choose library photo...</option>
                 {IMAGE_PRESET_OPTIONS.map((p) => (

@@ -11,6 +11,7 @@ import {
   DEFAULT_ADMIN_EMAIL,
   DEFAULT_ADMIN_USERNAME,
   extractBearerToken,
+  getAuthorizedAdminEmails,
   getEnvAdminPassword,
   hashPassword,
   isEnvPasswordConfigured,
@@ -21,6 +22,7 @@ import {
   revokeSessionToken,
   validateNewPasswordStrength,
   verifyAdminSessionToken,
+  verifyGoogleFirebaseIdToken,
   verifyPasswordHash,
   verifyPlaintextConstantTime,
 } from './server/auth.ts';
@@ -28,6 +30,7 @@ import type { AuthenticatedRequest } from './server/auth.ts';
 import {
   readStore,
   sanitizeId,
+  validateCategoryPayload,
   validateClientPayload,
   validateEnquiryUpdatePayload,
   validateNewEnquiryPayload,
@@ -263,6 +266,50 @@ async function createApp() {
     res.status(200).json({ token, session });
   });
 
+  app.post('/api/auth/google', async (req, res) => {
+    const body = asPlainObject(req.body);
+    const idToken = typeof body?.idToken === 'string' ? body.idToken.trim() : '';
+    if (!idToken) {
+      res.status(400).json({ error: 'Missing Google sign-in token.' });
+      return;
+    }
+
+    const limitStatus = checkLoginRateLimit(req, 'google-oauth');
+    if (!limitStatus.allowed) {
+      res.setHeader('Retry-After', String(limitStatus.retryAfterSeconds));
+      res.status(429).json({
+        error: `Too many sign-in attempts. Please wait ${Math.ceil(limitStatus.retryAfterSeconds / 60)} minute(s).`,
+      });
+      return;
+    }
+
+    const verification = await verifyGoogleFirebaseIdToken(idToken);
+    if (!verification.ok) {
+      recordLoginFailure(req, 'google-oauth');
+      res.status(verification.status).json({ error: verification.error });
+      return;
+    }
+
+    const store = readStore();
+    const allowedEmails = getAuthorizedAdminEmails(store.adminCredential);
+    if (!allowedEmails.has(verification.identity.email)) {
+      recordLoginFailure(req, 'google-oauth');
+      res.status(403).json({
+        error: `The Google account "${verification.identity.email}" is not authorized to access this admin console.`,
+      });
+      return;
+    }
+
+    clearLoginFailures(req, 'google-oauth');
+    const { token, session } = createAdminSession({
+      username: verification.identity.displayName || verification.identity.email.split('@')[0],
+      email: verification.identity.email,
+      authSource: 'google',
+    });
+
+    res.status(200).json({ token, session });
+  });
+
   app.get('/api/auth/session', (req: AuthenticatedRequest, res) => {
     const token = extractBearerToken(req);
     const session = verifyAdminSessionToken(token);
@@ -370,8 +417,13 @@ async function createApp() {
       (r) => r.deleted !== true,
     );
 
+    const publicCategories = Object.values(store.categories).sort(
+      (a, b) => (Number(a.sortOrder) || 99) - (Number(b.sortOrder) || 99),
+    );
+
     res.status(200).json({
       settings: store.settings,
+      categories: publicCategories,
       services: publicServices,
       offers: publicOffers,
       clients: publicClients,
@@ -415,6 +467,9 @@ async function createApp() {
     );
     res.status(200).json({
       settings: store.settings,
+      categories: Object.values(store.categories).sort(
+        (a, b) => (Number(a.sortOrder) || 99) - (Number(b.sortOrder) || 99),
+      ),
       services: Object.values(store.services),
       offers: Object.values(store.offers),
       clients: Object.values(store.clients),
@@ -440,6 +495,37 @@ async function createApp() {
     store.settings = validated;
     writeStore(store);
     res.status(200).json({ settings: validated });
+  });
+
+  // Categories CRUD
+  adminRouter.put('/categories/:id', (req, res) => {
+    const id = sanitizeId(req.params.id);
+    const body = asPlainObject(req.body);
+    if (!id || !body) {
+      res.status(400).json({ error: 'Invalid category request.' });
+      return;
+    }
+    const validated = validateCategoryPayload(body, id);
+    if ('error' in validated) {
+      res.status(400).json({ error: validated.error });
+      return;
+    }
+    const store = readStore();
+    store.categories[id] = validated;
+    writeStore(store);
+    res.status(200).json({ category: validated });
+  });
+
+  adminRouter.delete('/categories/:id', (req, res) => {
+    const id = sanitizeId(req.params.id);
+    if (!id) {
+      res.status(400).json({ error: 'Invalid category ID.' });
+      return;
+    }
+    const store = readStore();
+    delete store.categories[id];
+    writeStore(store);
+    res.status(200).json({ ok: true, id });
   });
 
   // Services CRUD

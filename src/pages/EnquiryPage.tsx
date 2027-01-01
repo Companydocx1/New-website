@@ -32,14 +32,7 @@ export const EnquiryPage: React.FC<EnquiryPageProps> = ({ preselectedServiceId }
             alt={`${settings.firmName} Anna Salai Chamber`}
             className="w-full h-full object-cover opacity-26"
           />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(108deg, rgba(3, 15, 31, 0.96) 0%, rgba(5, 25, 51, 0.88) 55%, rgba(3, 15, 31, 0.72) 100%)',
-            }}
-          />
+          <div aria-hidden="true" className="absolute inset-0 royal-hero-overlay" />
         </div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-18">
           <div className="flex items-center gap-3 mb-3.5">

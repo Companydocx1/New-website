@@ -37,14 +37,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
             alt={`${settings.firmName} Law Library`}
             className="w-full h-full object-cover opacity-30"
           />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(108deg, rgba(3, 15, 31, 0.96) 0%, rgba(5, 25, 51, 0.88) 55%, rgba(3, 15, 31, 0.72) 100%)',
-            }}
-          />
+          <div aria-hidden="true" className="absolute inset-0 royal-hero-overlay" />
         </div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-22">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
