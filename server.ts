@@ -675,6 +675,12 @@ async function createApp() {
       }),
     );
 
+    // Default content and saved settings refer to images by their source path
+    app.use(
+      '/src/assets/images',
+      express.static(path.resolve(__dirname, 'src/assets/images'), { maxAge: '1h' }),
+    );
+
     // SPA fallback for client-side routes (/services/:slug, /admin, /enquiry, etc.)
     app.get('*', (req, res) => {
       if (req.path.startsWith('/api/')) {
