@@ -1,15 +1,21 @@
 name = "companydocx"
+main = "worker.ts"
 compatibility_date = "2026-01-01"
-pages_build_output_dir = "dist"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api", "/api/*"]
 
 # Bind your Cloudflare KV namespace in Dashboard -> Settings -> Bindings
-# (or replace the placeholder ID below before running `wrangler pages deploy`):
+# (or uncomment and replace the placeholder ID below before running `wrangler deploy`):
 #
 # [[kv_namespaces]]
 # binding = "COMPANYDOCX_STORE"
 # id = "<your-kv-namespace-id>"
 #
-# Configure these secrets in Cloudflare Pages -> Settings -> Variables and Secrets:
+# Configure these secrets in Cloudflare Dashboard -> Settings -> Variables and Secrets:
 # - ADMIN_PASSWORD   (optional; if unset, /admin shows the one-time setup form)
 # - ADMIN_USERNAME   (optional; defaults to "Companydocx")
 # - ADMIN_EMAIL      (optional; defaults to "admin@companydocx.com")
