@@ -1,22 +1,48 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Mail, MessageCircle, Phone, RefreshCw, Search, Trash2, X } from 'lucide-react';
-import { EnquiryItem, EnquiryStatus } from '../../types';
+import { Download, Mail, MessageCircle, Phone, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { EnquiryItem, EnquiryStatus, PreferredContact } from '../../types';
 import { useAppData } from '../../context/AppDataContext';
-import { buildWhatsAppUrl, formatDateTimeDisplay, normalizeDigitsForTel } from '../../lib/utils';
+import { SERVICE_CATEGORIES } from '../../data/categories';
+import {
+  buildWhatsAppUrl,
+  formatDateTimeDisplay,
+  isValidEmail,
+  isValidPhone,
+  normalizeDigitsForTel,
+  slugify,
+} from '../../lib/utils';
 
 interface AdminEnquiriesTabProps {
   onToast: (msg: string) => void;
 }
 
 export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast }) => {
-  const { enquiries, loadingEnquiries, loadAdminData, updateEnquiry, deleteEnquiry, settings } =
-    useAppData();
+  const {
+    enquiries,
+    loadingEnquiries,
+    loadAdminData,
+    submitEnquiry,
+    updateEnquiry,
+    deleteEnquiry,
+    allServices,
+    settings,
+  } = useAppData();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<EnquiryStatus | 'ALL'>('ALL');
   const [selected, setSelected] = useState<EnquiryItem | null>(null);
   const [draftStatus, setDraftStatus] = useState<EnquiryStatus>('new');
   const [draftNotes, setDraftNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<EnquiryItem | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newError, setNewError] = useState<string | null>(null);
+  const [newCustomer, setNewCustomer] = useState('');
+  const [newMobile, setNewMobile] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newCategory, setNewCategory] = useState(SERVICE_CATEGORIES[0].name);
+  const [newService, setNewService] = useState(allServices[0]?.name || 'General Consultation');
+  const [newContact, setNewContact] = useState<PreferredContact>('Call');
+  const [newMessage, setNewMessage] = useState('');
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -51,10 +77,60 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
     }
   };
 
-  const handleDelete = async (id: string, ref: string) => {
-    await deleteEnquiry(id);
-    if (selected?.id === id) setSelected(null);
-    onToast(`Deleted enquiry ${ref}.`);
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteEnquiry(deleteTarget.id);
+      if (selected?.id === deleteTarget.id) setSelected(null);
+      onToast(`Deleted enquiry ${deleteTarget.enquiryRef}.`);
+      setDeleteTarget(null);
+    } catch (err) {
+      console.error(err);
+      onToast('Failed to delete enquiry. Please try again.');
+    }
+  };
+
+  const handleCreateManualEnquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNewError(null);
+    if (newCustomer.trim().length < 2) {
+      setNewError('Enter the customer name.');
+      return;
+    }
+    if (!isValidPhone(newMobile)) {
+      setNewError('Enter a valid phone number (7–15 digits).');
+      return;
+    }
+    if (!isValidEmail(newEmail)) {
+      setNewError('Enter a valid email address.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const matched = allServices.find((s) => s.name === newService);
+      const saved = await submitEnquiry({
+        customerName: newCustomer.trim(),
+        mobileNumber: newMobile.trim(),
+        whatsappNumber: newMobile.trim(),
+        email: newEmail.trim(),
+        serviceCategory: newCategory,
+        serviceName: newService.trim() || 'General Consultation',
+        serviceId: matched?.id || '',
+        message: newMessage.trim(),
+        preferredContact: newContact,
+      });
+      onToast(`Logged enquiry ${saved.enquiryRef} for ${saved.customerName}.`);
+      setShowCreate(false);
+      setNewCustomer('');
+      setNewMobile('');
+      setNewEmail('');
+      setNewMessage('');
+    } catch (err) {
+      console.error(err);
+      setNewError('Could not save enquiry. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const exportCsv = () => {
@@ -93,7 +169,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `companydocx-enquiries-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `${slugify(settings.firmName) || 'companydocx'}-enquiries-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -118,11 +194,22 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
             Customer Enquiries
           </h2>
           <p className="text-xs text-slate-600 mt-0.5">
-            All enquiries submitted across the website are persisted securely in Firestore.
+            Website enquiries are stored directly here in real time. Manage status, notes, outreach, CSV export, or log phone/walk-in leads.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setNewError(null);
+              setShowCreate(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#C99A32] text-[#061D38] hover:bg-[#B08524] rounded-sm cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Enquiry
+          </button>
           <button
             type="button"
             onClick={() => void loadAdminData()}
@@ -235,9 +322,17 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                     <button
                       type="button"
                       onClick={() => openDetail(item)}
-                      className="px-2.5 py-1 text-xs font-semibold text-[#061D38] border border-[#E2E6EC] hover:bg-[#F4F6F9] rounded-sm cursor-pointer"
+                      className="px-2.5 py-1 text-xs font-semibold text-[#061D38] border border-[#E2E6EC] hover:bg-[#F4F6F9] rounded-sm mr-1.5 cursor-pointer"
                     >
                       Manage
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(item)}
+                      aria-label={`Delete enquiry ${item.enquiryRef}`}
+                      className="inline-flex items-center p-1.5 text-red-700 hover:bg-red-50 rounded-sm cursor-pointer align-middle"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </td>
                 </tr>
@@ -373,7 +468,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
             <div className="px-6 py-4 bg-[#F4F6F9] border-t border-[#E2E6EC] flex items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => handleDelete(selected.id, selected.enquiryRef)}
+                onClick={() => setDeleteTarget(selected)}
                 className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 rounded-sm cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -396,6 +491,181 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                   {saving ? 'Saving...' : 'Update Enquiry'}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Manual Add Enquiry Modal */}
+      {showCreate && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleCreateManualEnquiry}
+            className="bg-white border border-[#E2E6EC] w-full max-w-xl my-8"
+          >
+            <div className="px-6 py-4 bg-[#061D38] text-white flex items-center justify-between">
+              <h3 className="font-display text-xl font-semibold">Log New Enquiry</h3>
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="p-1 text-white/80 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              {newError && (
+                <div className="p-3 text-xs text-red-800 bg-red-50 border border-red-200">
+                  {newError}
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Customer Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newCustomer}
+                    onChange={(e) => setNewCustomer(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Mobile / WhatsApp *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={newMobile}
+                    onChange={(e) => setNewMobile(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Email *</label>
+                  <input
+                    type="email"
+                    required
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Preferred Contact
+                  </label>
+                  <select
+                    value={newContact}
+                    onChange={(e) => setNewContact(e.target.value as PreferredContact)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] bg-white rounded-sm"
+                  >
+                    <option value="Call">Call</option>
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="Email">Email</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Category
+                  </label>
+                  <select
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] bg-white rounded-sm"
+                  >
+                    {SERVICE_CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.name}>
+                        {c.code}. {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Service</label>
+                  <select
+                    value={newService}
+                    onChange={(e) => setNewService(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E6EC] bg-white rounded-sm"
+                  >
+                    {allServices.map((s) => (
+                      <option key={s.id} value={s.name}>
+                        {s.name}
+                      </option>
+                    ))}
+                    <option value="General Consultation">General Consultation</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Requirement Details
+                </label>
+                <textarea
+                  rows={3}
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-[#E2E6EC] rounded-sm focus-ring"
+                />
+              </div>
+            </div>
+            <div className="px-6 py-4 bg-[#F4F6F9] border-t border-[#E2E6EC] flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] bg-white rounded-sm cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 text-xs font-semibold bg-[#061D38] text-white rounded-sm cursor-pointer disabled:opacity-60"
+              >
+                {saving ? 'Saving...' : 'Save Enquiry'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Delete Confirmation */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white border border-[#E2E6EC] max-w-md w-full p-6">
+            <h3 className="font-display text-xl font-semibold text-[#061D38] mb-2">
+              Delete Enquiry?
+            </h3>
+            <p className="text-sm text-slate-600 mb-6">
+              This will permanently remove enquiry <strong>{deleteTarget.enquiryRef}</strong> from{' '}
+              <strong>{deleteTarget.customerName}</strong>.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] rounded-sm cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 text-xs font-semibold bg-red-700 text-white rounded-sm cursor-pointer"
+              >
+                Delete
+              </button>
             </div>
           </div>
         </div>

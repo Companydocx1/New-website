@@ -41,6 +41,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
   const [editing, setEditing] = useState<OfferItem | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<OfferItem | null>(null);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,9 +66,11 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
     onToast(`Offer "${offer.title}" is now ${!offer.active ? 'Active' : 'Inactive'}.`);
   };
 
-  const handleDelete = async (offer: OfferItem) => {
-    await deleteOffer(offer);
-    onToast(`Deleted offer "${offer.title}".`);
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    await deleteOffer(deleteTarget);
+    onToast(`Deleted offer "${deleteTarget.title}".`);
+    setDeleteTarget(null);
   };
 
   return (
@@ -158,7 +161,7 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(offer)}
+                      onClick={() => setDeleteTarget(offer)}
                       className="p-1.5 text-red-700 hover:bg-red-50 rounded-sm cursor-pointer"
                       aria-label={`Delete ${offer.title}`}
                     >
@@ -324,6 +327,39 @@ export const AdminOffersTab: React.FC<AdminOffersTabProps> = ({ onToast }) => {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white border border-[#E2E6EC] max-w-md w-full p-6">
+            <h3 className="font-display text-xl font-semibold text-[#061D38] mb-2">
+              Delete Offer?
+            </h3>
+            <p className="text-sm text-slate-600 mb-6">
+              This will permanently remove <strong>{deleteTarget.title}</strong> from the special offers section.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 text-xs font-semibold border border-[#E2E6EC] rounded-sm cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 text-xs font-semibold bg-red-700 text-white rounded-sm cursor-pointer"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

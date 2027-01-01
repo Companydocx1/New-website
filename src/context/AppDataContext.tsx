@@ -1,28 +1,4 @@
-import React, { useCallback, useContext, useEffect, useMemo, useState, createContext } from 'react';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-} from 'firebase/firestore';
-import {
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  User,
-} from 'firebase/auth';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState, createContext } from 'react';
 import {
   ClientItem,
   EnquiryItem,
@@ -39,18 +15,6 @@ import { DEFAULT_CLIENTS } from '../data/defaultClients';
 import { DEFAULT_REVIEWS } from '../data/defaultReviews';
 import { DEFAULT_SITE_SETTINGS } from '../data/defaultSettings';
 import {
-  auth,
-  AUTHORIZED_ADMIN_EMAILS,
-  db,
-  googleProvider,
-  handleFirestoreError,
-  isBootstrappedAdminEmail,
-  OperationType,
-  resolveAdminLoginIdentifier,
-  testConnection,
-} from '../lib/firebase';
-import {
-  generateEnquiryRef,
   getInitials,
   hexToDarkerShade,
   isOfferExpired,
@@ -70,6 +34,26 @@ export interface SubmitEnquiryInput {
   serviceId?: string;
   message: string;
   preferredContact: PreferredContact;
+  status?: EnquiryStatus;
+  adminNotes?: string;
+}
+
+export interface AdminSessionInfo {
+  sessionId: string;
+  username: string;
+  email: string;
+  role: 'admin';
+  authSource: 'env' | 'store';
+  createdAt: string;
+  expiresAt: string;
+  idleExpiresAt: string;
+}
+
+export interface AuthStatusInfo {
+  setupRequired: boolean;
+  envConfigured: boolean;
+  adminUsername: string;
+  adminEmail: string;
 }
 
 interface AppDataContextValue {
@@ -86,17 +70,18 @@ interface AppDataContextValue {
   loadingPublic: boolean;
   loadingEnquiries: boolean;
   authReady: boolean;
-  user: User | null;
+  authStatus: AuthStatusInfo;
+  adminSession: AdminSessionInfo | null;
+  activeSessionsCount: number;
   isAdmin: boolean;
   authError: string | null;
   authNotice: string | null;
   clearAuthMessages: () => void;
-  signInAdmin: () => Promise<void>;
-  signInAdminWithCredentials: (identifier: string, password: string) => Promise<void>;
-  registerAdminAccount: (identifier: string, password: string) => Promise<void>;
-  sendAdminPasswordReset: (identifier: string) => Promise<void>;
-  resendAdminVerification: () => Promise<void>;
-  refreshAdminSession: () => Promise<void>;
+  refreshAuthStatus: () => Promise<void>;
+  setupAdminAccount: (username: string, email: string, password: string) => Promise<boolean>;
+  signInAdminWithCredentials: (identifier: string, password: string) => Promise<boolean>;
+  changeAdminPassword: (currentPassword: string, newPassword: string) => Promise<boolean>;
+  signOutOtherSessions: () => Promise<number>;
   signOutAdmin: () => Promise<void>;
   refreshPublicData: () => Promise<void>;
   loadAdminData: () => Promise<void>;
@@ -122,7 +107,14 @@ interface AppDataContextValue {
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
 
-function normalizeSettings(raw: Partial<SiteSettings> | undefined): SiteSettings {
+const DEFAULT_AUTH_STATUS: AuthStatusInfo = {
+  setupRequired: false,
+  envConfigured: false,
+  adminUsername: 'Companydocx',
+  adminEmail: 'admin@companydocx.com',
+};
+
+function normalizeSettings(raw: Partial<SiteSettings> | null | undefined): SiteSettings {
   return {
     ...DEFAULT_SITE_SETTINGS,
     ...(raw || {}),
@@ -135,183 +127,40 @@ function normalizeSettings(raw: Partial<SiteSettings> | undefined): SiteSettings
   };
 }
 
-function buildServiceUpdateFields(service: ServiceItem) {
-  const id = sanitizeId(service.id || slugify(service.name));
-  const slug = slugify(service.slug || service.name) || id.toLowerCase();
-  const govtFee = Math.max(0, Number(service.govtFee) || 0);
-  const professionalFee = Math.max(0, Number(service.professionalFee) || 0);
-  const totalPrice =
-    service.totalPrice !== undefined && service.totalPrice >= 0
-      ? Number(service.totalPrice)
-      : govtFee + professionalFee;
-
-  return {
-    slug: truncate(slug, 120),
-    name: truncate(service.name, 140),
-    categoryId: service.categoryId,
-    categoryName: truncate(service.categoryName, 120),
-    shortDescription: truncate(service.shortDescription || service.name, 320),
-    description: truncate(service.description || service.shortDescription || service.name, 4000),
-    imageUrl: (service.imageUrl || '').slice(0, 200000),
-    iconName: truncate(service.iconName || 'Scale', 60),
-    benefits: (service.benefits || []).map((b) => truncate(b, 260)).filter(Boolean).slice(0, 20),
-    eligibility: (service.eligibility || []).map((e) => truncate(e, 260)).filter(Boolean).slice(0, 20),
-    requiredDocuments: (service.requiredDocuments || []).map((d) => truncate(d, 260)).filter(Boolean).slice(0, 40),
-    govtFee,
-    govtFeeLabel: truncate(service.govtFeeLabel || 'As applicable', 120),
-    professionalFee,
-    totalPrice,
-    showPrice: Boolean(service.showPrice),
-    processingTime: truncate(service.processingTime || '5 – 10 working days', 120),
-    faqs: (service.faqs || [])
-      .filter((f) => f && f.question.trim() && f.answer.trim())
-      .slice(0, 15)
-      .map((f) => ({
-        question: truncate(f.question, 300),
-        answer: truncate(f.answer, 1200),
-      })),
-    active: Boolean(service.active),
-    deleted: Boolean(service.deleted),
-    featured: Boolean(service.featured),
-    sortOrder: Number.isFinite(service.sortOrder) ? Number(service.sortOrder) : 999,
-    updatedAt: serverTimestamp(),
-  };
-}
-
-function buildServiceCreatePayload(service: ServiceItem, id: string) {
-  return {
-    id,
-    ...buildServiceUpdateFields({ ...service, id }),
-    createdAt: serverTimestamp(),
-  };
-}
-
-function buildOfferUpdateFields(offer: OfferItem) {
-  return {
-    title: truncate(offer.title, 160),
-    serviceName: truncate(offer.serviceName, 140),
-    serviceId: truncate(offer.serviceId || '', 100),
-    originalPrice: Math.max(0, Number(offer.originalPrice) || 0),
-    offerPrice: Math.max(0, Number(offer.offerPrice) || 0),
-    description: truncate(offer.description || '', 1000),
-    imageUrl: (offer.imageUrl || '').slice(0, 200000),
-    validUntil: /^\d{4}-\d{2}-\d{2}$/.test(offer.validUntil) ? offer.validUntil : '2027-06-30',
-    active: Boolean(offer.active),
-    deleted: Boolean(offer.deleted),
-    updatedAt: serverTimestamp(),
-  };
-}
-
-function buildOfferCreatePayload(offer: OfferItem, id: string) {
-  return {
-    id,
-    ...buildOfferUpdateFields({ ...offer, id }),
-    createdAt: serverTimestamp(),
-  };
-}
-
-function buildClientUpdateFields(client: ClientItem) {
-  return {
-    name: truncate(client.name, 140),
-    initials: truncate((client.initials || getInitials(client.name)).toUpperCase(), 6),
-    entityType: truncate(client.entityType || 'Company', 60),
-    city: truncate(client.city || 'Chennai', 60),
-    servicesProvided: truncate(client.servicesProvided || '', 320),
-    logoUrl: (client.logoUrl || '').slice(0, 200000),
-    active: Boolean(client.active),
-    deleted: Boolean(client.deleted),
-    sortOrder: Number.isFinite(client.sortOrder) ? Number(client.sortOrder) : 99,
-    updatedAt: serverTimestamp(),
-  };
-}
-
-function buildClientCreatePayload(client: ClientItem, id: string) {
-  return {
-    id,
-    ...buildClientUpdateFields({ ...client, id }),
-    createdAt: serverTimestamp(),
-  };
-}
-
-function buildReviewUpdateFields(review: ReviewItem) {
-  const clampedRating = Math.min(5, Math.max(1, Number(review.rating) || 5));
-  return {
-    channel: review.channel === 'whatsapp' ? 'whatsapp' : 'google',
-    authorName: truncate(review.authorName, 120),
-    subtitle: truncate(review.subtitle || '', 160),
-    serviceTag: truncate(review.serviceTag || '', 140),
-    dateLabel: truncate(review.dateLabel || '', 40),
-    rating: clampedRating,
-    message: truncate(review.message || '', 1200),
-    imageUrl: (review.imageUrl || '').slice(0, 200000),
-    active: Boolean(review.active),
-    deleted: Boolean(review.deleted),
-    sortOrder: Number.isFinite(review.sortOrder) ? Number(review.sortOrder) : 99,
-    updatedAt: serverTimestamp(),
-  };
-}
-
-function buildReviewCreatePayload(review: ReviewItem, id: string) {
-  return {
-    id,
-    ...buildReviewUpdateFields({ ...review, id }),
-    createdAt: serverTimestamp(),
-  };
-}
-
-function buildSettingsPayload(next: SiteSettings) {
-  const primaryColor = isValidHexColor(next.primaryColor) ? next.primaryColor : DEFAULT_SITE_SETTINGS.primaryColor;
-  const accentColor = isValidHexColor(next.accentColor) ? next.accentColor : DEFAULT_SITE_SETTINGS.accentColor;
-  return {
-    firmName: truncate(next.firmName || DEFAULT_SITE_SETTINGS.firmName, 120),
-    tagline: truncate(next.tagline || '', 120),
-    heroHeading: truncate(next.heroHeading || DEFAULT_SITE_SETTINGS.heroHeading, 220),
-    heroSubheading: truncate(next.heroSubheading || '', 500),
-    heroImageUrl: (next.heroImageUrl || '').slice(0, 200000),
-    logoUrl: (next.logoUrl || '').slice(0, 200000),
-    primaryColor,
-    accentColor,
-    surfaceTheme: next.surfaceTheme === 'ivory' || next.surfaceTheme === 'slate' ? next.surfaceTheme : 'light',
-    phone: truncate(next.phone || '', 60),
-    whatsapp: truncate(next.whatsapp || '', 30),
-    email: truncate(next.email || DEFAULT_SITE_SETTINGS.email, 160),
-    address: truncate(next.address || '', 300),
-    website: truncate(next.website || '', 160),
-    reviewLink: truncate(next.reviewLink || '', 300),
-    mapUrl: truncate(next.mapUrl || DEFAULT_SITE_SETTINGS.mapUrl, 500),
-    googleRatingLabel: truncate(next.googleRatingLabel || '4.9 / 5.0', 40),
-    officeHours: truncate(next.officeHours || '', 120),
-    aboutIntro: truncate(next.aboutIntro || '', 2000),
-    mission: truncate(next.mission || '', 1000),
-    vision: truncate(next.vision || '', 1000),
-    announcementText: truncate(next.announcementText || '', 240),
-    hiddenServiceIds: Array.from(new Set(next.hiddenServiceIds || [])).slice(0, 150),
-    hiddenOfferIds: Array.from(new Set(next.hiddenOfferIds || [])).slice(0, 100),
-    hiddenClientIds: Array.from(new Set(next.hiddenClientIds || [])).slice(0, 150),
-    hiddenReviewIds: Array.from(new Set(next.hiddenReviewIds || [])).slice(0, 150),
-    updatedAt: serverTimestamp(),
-  };
+async function parseJsonSafe(res: Response): Promise<Record<string, unknown>> {
+  try {
+    const data = await res.json();
+    return data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
 }
 
 export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
-  const [firestoreServices, setFirestoreServices] = useState<ServiceItem[]>([]);
-  const [firestoreOffers, setFirestoreOffers] = useState<OfferItem[]>([]);
-  const [firestoreClients, setFirestoreClients] = useState<ClientItem[]>([]);
-  const [firestoreReviews, setFirestoreReviews] = useState<ReviewItem[]>([]);
+  const [serverServices, setServerServices] = useState<ServiceItem[]>([]);
+  const [serverOffers, setServerOffers] = useState<OfferItem[]>([]);
+  const [serverClients, setServerClients] = useState<ClientItem[]>([]);
+  const [serverReviews, setServerReviews] = useState<ReviewItem[]>([]);
   const [enquiries, setEnquiries] = useState<EnquiryItem[]>([]);
   const [loadingPublic, setLoadingPublic] = useState<boolean>(true);
   const [loadingEnquiries, setLoadingEnquiries] = useState<boolean>(false);
+
+  // Strictly in-memory session token (never stored in localStorage or sessionStorage)
+  const sessionTokenRef = useRef<string | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(false);
-  const [user, setUser] = useState<User | null>(null);
-  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [authStatus, setAuthStatus] = useState<AuthStatusInfo>(DEFAULT_AUTH_STATUS);
+  const [adminSession, setAdminSession] = useState<AdminSessionInfo | null>(null);
+  const [activeSessionsCount, setActiveSessionsCount] = useState<number>(1);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
+  const isAdmin = Boolean(adminSession && sessionTokenRef.current);
+
   useEffect(() => {
     const root = document.documentElement;
-    const primary = isValidHexColor(settings.primaryColor) ? settings.primaryColor : '#061D38';
-    const accent = isValidHexColor(settings.accentColor) ? settings.accentColor : '#C99A32';
+    const primary = isValidHexColor(settings.primaryColor) ? settings.primaryColor : '#051933';
+    const accent = isValidHexColor(settings.accentColor) ? settings.accentColor : '#D4A53A';
     root.style.setProperty('--brand-primary', primary);
     root.style.setProperty('--brand-primary-deep', hexToDarkerShade(primary, 0.72));
     root.style.setProperty('--brand-accent', accent);
@@ -319,214 +168,138 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     root.setAttribute('data-surface-theme', settings.surfaceTheme || 'ivory');
   }, [settings.primaryColor, settings.accentColor, settings.surfaceTheme]);
 
-  useEffect(() => {
-    void testConnection();
+  const clearSessionState = useCallback((message?: string) => {
+    sessionTokenRef.current = null;
+    setAdminSession(null);
+    setEnquiries([]);
+    setActiveSessionsCount(1);
+    if (message) setAuthError(message);
   }, []);
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
-      setAuthError(null);
-      if (!currentUser) {
-        setIsAdmin(false);
-        setEnquiries([]);
-        setAuthReady(true);
-        return;
+  const adminFetch = useCallback(
+    async (url: string, init?: RequestInit): Promise<Response> => {
+      const token = sessionTokenRef.current;
+      if (!token) {
+        clearSessionState('Administrator session required. Please sign in.');
+        throw new Error('Administrator session required.');
       }
+      const headers = new Headers(init?.headers || {});
+      headers.set('Authorization', `Bearer ${token}`);
+      if (init?.body && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+      const res = await fetch(url, { ...init, headers });
+      if (res.status === 401) {
+        clearSessionState('Your session expired or was revoked. Please sign in again.');
+        throw new Error('Session expired. Please sign in again.');
+      }
+      return res;
+    },
+    [clearSessionState],
+  );
 
-      if (isBootstrappedAdminEmail(currentUser)) {
-        setIsAdmin(true);
-        setAuthReady(true);
-        return;
-      }
-
-      if (currentUser.emailVerified) {
-        try {
-          const adminDoc = await getDoc(doc(db, 'admins', currentUser.uid));
-          setIsAdmin(adminDoc.exists());
-        } catch {
-          setIsAdmin(false);
-        }
-      } else {
-        setIsAdmin(false);
-      }
+  const refreshAuthStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/status');
+      if (!res.ok) return;
+      const data = await parseJsonSafe(res);
+      setAuthStatus({
+        setupRequired: Boolean(data.setupRequired),
+        envConfigured: Boolean(data.envConfigured),
+        adminUsername: typeof data.adminUsername === 'string' ? data.adminUsername : 'Companydocx',
+        adminEmail:
+          typeof data.adminEmail === 'string' ? data.adminEmail : 'admin@companydocx.com',
+      });
+    } finally {
       setAuthReady(true);
-    });
-    return unsubscribe;
+    }
   }, []);
 
   const refreshPublicData = useCallback(async () => {
     setLoadingPublic(true);
     try {
-      const settingsSnap = await getDoc(doc(db, 'site_settings', 'global'));
-      if (settingsSnap.exists()) {
-        setSettings(normalizeSettings(settingsSnap.data() as Partial<SiteSettings>));
+      const res = await fetch('/api/public/data');
+      if (res.ok) {
+        const data = await parseJsonSafe(res);
+        if (data.settings && typeof data.settings === 'object') {
+          setSettings(normalizeSettings(data.settings as Partial<SiteSettings>));
+        }
+        if (Array.isArray(data.services)) setServerServices(data.services as ServiceItem[]);
+        if (Array.isArray(data.offers)) setServerOffers(data.offers as OfferItem[]);
+        if (Array.isArray(data.clients)) setServerClients(data.clients as ClientItem[]);
+        if (Array.isArray(data.reviews)) setServerReviews(data.reviews as ReviewItem[]);
       }
     } catch {
-      // Keep default settings silently
+      // Keep bundled defaults cleanly if server unreachable momentarily
+    } finally {
+      setLoadingPublic(false);
     }
-
-    try {
-      const sQuery = query(
-        collection(db, 'services'),
-        where('active', '==', true),
-        where('deleted', '==', false),
-        limit(200),
-      );
-      const sSnap = await getDocs(sQuery);
-      setFirestoreServices(
-        sSnap.docs.map((d) => ({
-          ...(d.data() as ServiceItem),
-          id: d.id,
-          source: 'firestore',
-        })),
-      );
-    } catch (err) {
-      console.warn('Could not load Firestore services; using bundled catalog:', err);
-    }
-
-    try {
-      const oQuery = query(
-        collection(db, 'offers'),
-        where('active', '==', true),
-        where('deleted', '==', false),
-        limit(100),
-      );
-      const oSnap = await getDocs(oQuery);
-      setFirestoreOffers(
-        oSnap.docs.map((d) => ({
-          ...(d.data() as OfferItem),
-          id: d.id,
-          source: 'firestore',
-        })),
-      );
-    } catch (err) {
-      console.warn('Could not load Firestore offers; using bundled offers:', err);
-    }
-
-    try {
-      const cQuery = query(
-        collection(db, 'clients'),
-        where('active', '==', true),
-        where('deleted', '==', false),
-        limit(100),
-      );
-      const cSnap = await getDocs(cQuery);
-      setFirestoreClients(
-        cSnap.docs.map((d) => ({
-          ...(d.data() as ClientItem),
-          id: d.id,
-          source: 'firestore',
-        })),
-      );
-    } catch (err) {
-      console.warn('Could not load Firestore clients; using bundled clients:', err);
-    }
-
-    try {
-      const rQuery = query(
-        collection(db, 'reviews'),
-        where('active', '==', true),
-        where('deleted', '==', false),
-        limit(100),
-      );
-      const rSnap = await getDocs(rQuery);
-      setFirestoreReviews(
-        rSnap.docs.map((d) => ({
-          ...(d.data() as ReviewItem),
-          id: d.id,
-          source: 'firestore',
-        })),
-      );
-    } catch (err) {
-      console.warn('Could not load Firestore reviews; using bundled reviews:', err);
-    }
-
-    setLoadingPublic(false);
   }, []);
 
   const loadAdminData = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!sessionTokenRef.current) return;
     setLoadingEnquiries(true);
-
     try {
-      const sSnap = await getDocs(query(collection(db, 'services'), limit(250)));
-      setFirestoreServices(
-        sSnap.docs.map((d) => ({ ...(d.data() as ServiceItem), id: d.id, source: 'firestore' })),
-      );
-    } catch (err) {
-      handleFirestoreError(err, OperationType.LIST, 'services');
-    }
-
-    try {
-      const oSnap = await getDocs(query(collection(db, 'offers'), limit(120)));
-      setFirestoreOffers(
-        oSnap.docs.map((d) => ({ ...(d.data() as OfferItem), id: d.id, source: 'firestore' })),
-      );
-    } catch (err) {
-      handleFirestoreError(err, OperationType.LIST, 'offers');
-    }
-
-    try {
-      const cSnap = await getDocs(query(collection(db, 'clients'), limit(150)));
-      setFirestoreClients(
-        cSnap.docs.map((d) => ({ ...(d.data() as ClientItem), id: d.id, source: 'firestore' })),
-      );
-    } catch (err) {
-      handleFirestoreError(err, OperationType.LIST, 'clients');
-    }
-
-    try {
-      const rSnap = await getDocs(query(collection(db, 'reviews'), limit(150)));
-      setFirestoreReviews(
-        rSnap.docs.map((d) => ({ ...(d.data() as ReviewItem), id: d.id, source: 'firestore' })),
-      );
-    } catch (err) {
-      handleFirestoreError(err, OperationType.LIST, 'reviews');
-    }
-
-    try {
-      const eSnap = await getDocs(
-        query(collection(db, 'enquiries'), orderBy('createdAt', 'desc'), limit(200)),
-      );
-      setEnquiries(eSnap.docs.map((d) => ({ ...(d.data() as EnquiryItem), id: d.id })));
-    } catch {
-      try {
-        const eSnapFallback = await getDocs(query(collection(db, 'enquiries'), limit(200)));
-        const list = eSnapFallback.docs.map((d) => ({ ...(d.data() as EnquiryItem), id: d.id }));
-        list.sort((a, b) => (b.submittedAtIso || '').localeCompare(a.submittedAtIso || ''));
-        setEnquiries(list);
-      } catch (err) {
-        setLoadingEnquiries(false);
-        handleFirestoreError(err, OperationType.LIST, 'enquiries');
+      const res = await adminFetch('/api/admin/data');
+      if (!res.ok) {
+        const err = await parseJsonSafe(res);
+        throw new Error(typeof err.error === 'string' ? err.error : 'Failed to load admin data.');
       }
+      const data = await parseJsonSafe(res);
+      if (data.settings && typeof data.settings === 'object') {
+        setSettings(normalizeSettings(data.settings as Partial<SiteSettings>));
+      }
+      if (Array.isArray(data.services)) setServerServices(data.services as ServiceItem[]);
+      if (Array.isArray(data.offers)) setServerOffers(data.offers as OfferItem[]);
+      if (Array.isArray(data.clients)) setServerClients(data.clients as ClientItem[]);
+      if (Array.isArray(data.reviews)) setServerReviews(data.reviews as ReviewItem[]);
+      if (Array.isArray(data.enquiries)) setEnquiries(data.enquiries as EnquiryItem[]);
+      if (typeof data.activeSessions === 'number') setActiveSessionsCount(data.activeSessions);
+      if (data.session && typeof data.session === 'object') {
+        setAdminSession(data.session as AdminSessionInfo);
+      }
+    } finally {
+      setLoadingEnquiries(false);
     }
-    setLoadingEnquiries(false);
-  }, [isAdmin]);
+  }, [adminFetch]);
 
   useEffect(() => {
     void refreshPublicData();
-  }, [refreshPublicData]);
+    void refreshAuthStatus();
+  }, [refreshPublicData, refreshAuthStatus]);
 
+  // Periodically refresh enquiries & verify active session while signed into /admin
   useEffect(() => {
-    if (authReady && isAdmin) {
-      void loadAdminData();
-    }
-  }, [authReady, isAdmin, loadAdminData]);
+    if (!isAdmin) return;
+    void loadAdminData();
+    const timer = setInterval(() => {
+      if (!sessionTokenRef.current) return;
+      void adminFetch('/api/admin/enquiries')
+        .then(async (res) => {
+          if (!res.ok) return;
+          const data = await parseJsonSafe(res);
+          if (Array.isArray(data.enquiries)) setEnquiries(data.enquiries as EnquiryItem[]);
+        })
+        .catch(() => {
+          // 401 handler already clears session state
+        });
+    }, 25000);
+    return () => clearInterval(timer);
+  }, [isAdmin, loadAdminData, adminFetch]);
 
-  // Merged lists
+  // Merged public & admin lists
   const allServices = useMemo(() => {
     const map = new Map<string, ServiceItem>();
     const hiddenSet = new Set(settings.hiddenServiceIds || []);
     DEFAULT_SERVICES.forEach((s) => {
       map.set(s.id, { ...s, active: hiddenSet.has(s.id) ? false : s.active, source: 'default' });
     });
-    firestoreServices.forEach((fs) => {
+    serverServices.forEach((fs) => {
       if (fs.deleted) map.delete(fs.id);
-      else map.set(fs.id, { ...fs, source: 'firestore' });
+      else map.set(fs.id, { ...fs, source: 'server' });
     });
     return Array.from(map.values()).sort((a, b) => (a.sortOrder || 999) - (b.sortOrder || 999));
-  }, [firestoreServices, settings.hiddenServiceIds]);
+  }, [serverServices, settings.hiddenServiceIds]);
 
   const publicServices = useMemo(
     () => allServices.filter((s) => s.active && !s.deleted),
@@ -539,12 +312,12 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     DEFAULT_OFFERS.forEach((o) => {
       map.set(o.id, { ...o, active: hiddenSet.has(o.id) ? false : o.active, source: 'default' });
     });
-    firestoreOffers.forEach((fo) => {
+    serverOffers.forEach((fo) => {
       if (fo.deleted) map.delete(fo.id);
-      else map.set(fo.id, { ...fo, source: 'firestore' });
+      else map.set(fo.id, { ...fo, source: 'server' });
     });
     return Array.from(map.values());
-  }, [firestoreOffers, settings.hiddenOfferIds]);
+  }, [serverOffers, settings.hiddenOfferIds]);
 
   const publicOffers = useMemo(
     () => allOffers.filter((o) => o.active && !o.deleted && !isOfferExpired(o.validUntil)),
@@ -557,12 +330,12 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     DEFAULT_CLIENTS.forEach((c) => {
       map.set(c.id, { ...c, active: hiddenSet.has(c.id) ? false : c.active, source: 'default' });
     });
-    firestoreClients.forEach((fc) => {
+    serverClients.forEach((fc) => {
       if (fc.deleted) map.delete(fc.id);
-      else map.set(fc.id, { ...fc, source: 'firestore' });
+      else map.set(fc.id, { ...fc, source: 'server' });
     });
     return Array.from(map.values()).sort((a, b) => (a.sortOrder || 99) - (b.sortOrder || 99));
-  }, [firestoreClients, settings.hiddenClientIds]);
+  }, [serverClients, settings.hiddenClientIds]);
 
   const publicClients = useMemo(
     () => allClients.filter((c) => c.active && !c.deleted),
@@ -575,12 +348,12 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     DEFAULT_REVIEWS.forEach((r) => {
       map.set(r.id, { ...r, active: hiddenSet.has(r.id) ? false : r.active, source: 'default' });
     });
-    firestoreReviews.forEach((fr) => {
+    serverReviews.forEach((fr) => {
       if (fr.deleted) map.delete(fr.id);
-      else map.set(fr.id, { ...fr, source: 'firestore' });
+      else map.set(fr.id, { ...fr, source: 'server' });
     });
     return Array.from(map.values()).sort((a, b) => (a.sortOrder || 99) - (b.sortOrder || 99));
-  }, [firestoreReviews, settings.hiddenReviewIds]);
+  }, [serverReviews, settings.hiddenReviewIds]);
 
   const publicReviews = useMemo(
     () => allReviews.filter((r) => r.active && !r.deleted),
@@ -592,203 +365,155 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setAuthNotice(null);
   }, []);
 
-  const formatFirebaseAuthError = (err: unknown): string => {
-    const code =
-      typeof err === 'object' && err !== null && 'code' in err && typeof (err as { code: unknown }).code === 'string'
-        ? (err as { code: string }).code
-        : '';
-    switch (code) {
-      case 'auth/unauthorized-domain': {
-        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
-        return `This domain (${host}) is not authorized in Firebase Authentication yet. Open Firebase Console → Authentication → Settings → Authorized domains and add "${host}".`;
-      }
-      case 'auth/operation-not-allowed':
-        return 'Email/Password sign-in is disabled in Firebase Console. Enable it under Authentication → Sign-in method → Email/Password → Enable → Save, or use Sign In with Google.';
-      case 'auth/invalid-email':
-        return 'Please enter a valid admin email address or the username Companydocx.';
-      case 'auth/invalid-credential':
-      case 'auth/wrong-password':
-      case 'auth/user-not-found':
-        return 'Invalid email/username or password. If this is your first time using email login, click "First time? Set password".';
-      case 'auth/email-already-in-use':
-        return 'An account for this email already exists. Please sign in or use "Forgot password?" to reset it.';
-      case 'auth/weak-password':
-        return 'Please choose a stronger password (at least 8 characters with letters and numbers).';
-      case 'auth/too-many-requests':
-        return 'Too many failed attempts. Please wait a few minutes before trying again.';
-      default:
-        return err instanceof Error ? err.message : 'Sign-in failed. Please try again.';
-    }
-  };
-
-  const evaluateAdminStatus = useCallback(async (targetUser: User) => {
-    if (isBootstrappedAdminEmail(targetUser)) {
-      setIsAdmin(true);
-      return true;
-    }
-    if (targetUser.emailVerified) {
-      try {
-        const adminDoc = await getDoc(doc(db, 'admins', targetUser.uid));
-        const ok = adminDoc.exists();
-        setIsAdmin(ok);
-        return ok;
-      } catch {
-        setIsAdmin(false);
-        return false;
-      }
-    }
-    setIsAdmin(false);
-    return false;
-  }, []);
-
-  const signInAdmin = useCallback(async () => {
-    setAuthError(null);
-    setAuthNotice(null);
-    try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      const ok = await evaluateAdminStatus(cred.user);
-      if (!ok) {
-        setAuthError(
-          `The account ${cred.user.email || 'signed in'} is not authorized as a CompanyDocx administrator.`,
-        );
-      }
-    } catch (err) {
-      setAuthError(formatFirebaseAuthError(err));
-    }
-  }, [evaluateAdminStatus]);
-
-  const signInAdminWithCredentials = useCallback(
-    async (identifier: string, password: string) => {
+  const setupAdminAccount = useCallback(
+    async (username: string, email: string, password: string): Promise<boolean> => {
       setAuthError(null);
       setAuthNotice(null);
-      const email = resolveAdminLoginIdentifier(identifier);
-      if (!email || !email.includes('@')) {
-        setAuthError('Enter the username Companydocx or an authorized admin email address.');
-        return;
-      }
-      if (!password) {
-        setAuthError('Please enter your password.');
-        return;
-      }
       try {
-        const cred = await signInWithEmailAndPassword(auth, email, password);
-        if (!cred.user.emailVerified) {
-          setIsAdmin(false);
-          setAuthNotice(
-            `Signed in as ${cred.user.email}. Please verify your email address using the link in your inbox before accessing admin controls.`,
-          );
-          return;
+        const res = await fetch('/api/auth/setup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, email, password }),
+        });
+        const data = await parseJsonSafe(res);
+        if (!res.ok) {
+          setAuthError(typeof data.error === 'string' ? data.error : 'Setup failed. Please try again.');
+          return false;
         }
-        const ok = await evaluateAdminStatus(cred.user);
-        if (!ok) {
-          setAuthError(
-            `The account ${cred.user.email || email} is not authorized as a CompanyDocx administrator.`,
-          );
+        if (typeof data.token === 'string' && data.session && typeof data.session === 'object') {
+          sessionTokenRef.current = data.token;
+          setAdminSession(data.session as AdminSessionInfo);
+          setAuthStatus((prev) => ({
+            ...prev,
+            setupRequired: false,
+            adminUsername: (data.session as AdminSessionInfo).username,
+            adminEmail: (data.session as AdminSessionInfo).email,
+          }));
+          setAuthNotice('Administrator account initialized securely.');
+          return true;
         }
-      } catch (err) {
-        setAuthError(formatFirebaseAuthError(err));
+        setAuthError('Unexpected response from server.');
+        return false;
+      } catch {
+        setAuthError('Could not reach the authentication server. Please try again.');
+        return false;
       }
     },
-    [evaluateAdminStatus],
+    [],
   );
 
-  const registerAdminAccount = useCallback(async (identifier: string, password: string) => {
-    setAuthError(null);
-    setAuthNotice(null);
-    const email = resolveAdminLoginIdentifier(identifier);
-    if (!AUTHORIZED_ADMIN_EMAILS.includes(email)) {
-      setAuthError(
-        'Only authorized CompanyDocx admin emails (admin@companydocx.com or logaprasath@companydocx.com) can be registered here.',
-      );
-      return;
-    }
-    if (password.length < 8) {
-      setAuthError('Choose a password that is at least 8 characters long.');
-      return;
-    }
-    try {
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      await sendEmailVerification(cred.user);
-      setIsAdmin(false);
-      setAuthNotice(
-        `Account created and verification email sent to ${email}. Click the link in your inbox, then press "I've Verified — Refresh".`,
-      );
-    } catch (err) {
-      setAuthError(formatFirebaseAuthError(err));
-    }
-  }, []);
-
-  const sendAdminPasswordReset = useCallback(async (identifier: string) => {
-    setAuthError(null);
-    setAuthNotice(null);
-    const email = resolveAdminLoginIdentifier(identifier);
-    if (!email || !email.includes('@')) {
-      setAuthError('Enter the username Companydocx or your admin email first, then click Forgot password.');
-      return;
-    }
-    try {
-      await sendPasswordResetEmail(auth, email);
-      setAuthNotice(
-        `If an account exists for ${email}, a password reset link has been sent to that inbox.`,
-      );
-    } catch (err) {
-      setAuthError(formatFirebaseAuthError(err));
-    }
-  }, []);
-
-  const resendAdminVerification = useCallback(async () => {
-    setAuthError(null);
-    setAuthNotice(null);
-    if (!auth.currentUser) return;
-    try {
-      await sendEmailVerification(auth.currentUser);
-      setAuthNotice(`Verification email re-sent to ${auth.currentUser.email}.`);
-    } catch (err) {
-      setAuthError(formatFirebaseAuthError(err));
-    }
-  }, []);
-
-  const refreshAdminSession = useCallback(async () => {
-    setAuthError(null);
-    setAuthNotice(null);
-    if (!auth.currentUser) return;
-    try {
-      await auth.currentUser.reload();
-      await auth.currentUser.getIdToken(true);
-      const refreshed = auth.currentUser;
-      setUser(refreshed);
-      if (!refreshed.emailVerified) {
-        setAuthNotice('Your email is still pending verification. Please check your inbox and spam folder.');
-        return;
+  const signInAdminWithCredentials = useCallback(
+    async (identifier: string, password: string): Promise<boolean> => {
+      setAuthError(null);
+      setAuthNotice(null);
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier, password }),
+        });
+        const data = await parseJsonSafe(res);
+        if (!res.ok) {
+          if (data.code === 'SETUP_REQUIRED') {
+            setAuthStatus((prev) => ({ ...prev, setupRequired: true }));
+          }
+          setAuthError(typeof data.error === 'string' ? data.error : 'Sign-in failed.');
+          return false;
+        }
+        if (typeof data.token === 'string' && data.session && typeof data.session === 'object') {
+          sessionTokenRef.current = data.token;
+          setAdminSession(data.session as AdminSessionInfo);
+          return true;
+        }
+        setAuthError('Unexpected response from server.');
+        return false;
+      } catch {
+        setAuthError('Could not reach the authentication server. Please try again.');
+        return false;
       }
-      const ok = await evaluateAdminStatus(refreshed);
-      if (!ok) {
-        setAuthError(
-          `The account ${refreshed.email || ''} is not authorized as a CompanyDocx administrator.`,
+    },
+    [],
+  );
+
+  const changeAdminPassword = useCallback(
+    async (currentPassword: string, newPassword: string): Promise<boolean> => {
+      setAuthError(null);
+      setAuthNotice(null);
+      try {
+        const res = await adminFetch('/api/auth/change-password', {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword, newPassword }),
+        });
+        const data = await parseJsonSafe(res);
+        if (!res.ok) {
+          setAuthError(typeof data.error === 'string' ? data.error : 'Password update failed.');
+          return false;
+        }
+        if (typeof data.token === 'string' && data.session && typeof data.session === 'object') {
+          sessionTokenRef.current = data.token;
+          setAdminSession(data.session as AdminSessionInfo);
+          setActiveSessionsCount(1);
+        }
+        setAuthNotice(
+          typeof data.message === 'string'
+            ? data.message
+            : 'Password updated and other sessions revoked.',
         );
+        return true;
+      } catch (err) {
+        setAuthError(err instanceof Error ? err.message : 'Password update failed.');
+        return false;
       }
-    } catch (err) {
-      setAuthError(formatFirebaseAuthError(err));
+    },
+    [adminFetch],
+  );
+
+  const signOutOtherSessions = useCallback(async (): Promise<number> => {
+    const res = await adminFetch('/api/auth/logout-all', { method: 'POST' });
+    const data = await parseJsonSafe(res);
+    if (!res.ok) {
+      throw new Error(typeof data.error === 'string' ? data.error : 'Could not revoke sessions.');
     }
-  }, [evaluateAdminStatus]);
+    setActiveSessionsCount(1);
+    return typeof data.revokedCount === 'number' ? data.revokedCount : 0;
+  }, [adminFetch]);
 
   const signOutAdmin = useCallback(async () => {
-    await signOut(auth);
-    setEnquiries([]);
-    setIsAdmin(false);
+    const token = sessionTokenRef.current;
+    clearSessionState();
     setAuthError(null);
     setAuthNotice(null);
-  }, []);
-
-  const saveSiteSettings = useCallback(async (next: SiteSettings) => {
-    const payload = buildSettingsPayload(next);
-    try {
-      await setDoc(doc(db, 'site_settings', 'global'), payload);
-      setSettings(normalizeSettings(next));
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'site_settings/global');
+    if (token) {
+      try {
+        await fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // Ignore network errors during logout cleanup
+      }
     }
-  }, []);
+  }, [clearSessionState]);
+
+  // --- Site Settings ---
+  const saveSiteSettings = useCallback(
+    async (next: SiteSettings) => {
+      const res = await adminFetch('/api/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify(next),
+      });
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to save settings.');
+      }
+      if (data.settings && typeof data.settings === 'object') {
+        setSettings(normalizeSettings(data.settings as Partial<SiteSettings>));
+      } else {
+        setSettings(normalizeSettings(next));
+      }
+    },
+    [adminFetch],
+  );
 
   const resetSiteSettingsToDefaults = useCallback(async () => {
     await saveSiteSettings({
@@ -806,7 +531,6 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     settings.hiddenServiceIds,
   ]);
 
-  // Helper to toggle ID in SiteSettings hidden arrays
   const syncHiddenId = useCallback(
     async (
       key: 'hiddenServiceIds' | 'hiddenOfferIds' | 'hiddenClientIds' | 'hiddenReviewIds',
@@ -828,30 +552,21 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const saveService = useCallback(
     async (service: ServiceItem) => {
       const id = sanitizeId(service.id || slugify(service.name));
-      const serviceRef = doc(db, 'services', id);
-      const existingFs = firestoreServices.find((s) => s.id === id);
-      let isCreate = !existingFs;
-      try {
-        if (!existingFs) {
-          isCreate = !(await getDoc(serviceRef)).exists();
-        }
-        if (isCreate) {
-          await setDoc(serviceRef, buildServiceCreatePayload({ ...service, deleted: false }, id));
-        } else {
-          await updateDoc(serviceRef, buildServiceUpdateFields({ ...service, id, deleted: false }));
-        }
-        setFirestoreServices((prev) => [
-          ...prev.filter((item) => item.id !== id),
-          { ...service, id, deleted: false, source: 'firestore' },
-        ]);
-        if (DEFAULT_SERVICES.some((d) => d.id === id)) {
-          await syncHiddenId('hiddenServiceIds', id, !service.active);
-        }
-      } catch (err) {
-        handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, `services/${id}`);
+      const res = await adminFetch(`/api/admin/services/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...service, id, deleted: false }),
+      });
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to save service.');
+      }
+      const saved = (data.service as ServiceItem) || { ...service, id, deleted: false, source: 'server' };
+      setServerServices((prev) => [...prev.filter((item) => item.id !== id), saved]);
+      if (DEFAULT_SERVICES.some((d) => d.id === id)) {
+        await syncHiddenId('hiddenServiceIds', id, !saved.active);
       }
     },
-    [firestoreServices, syncHiddenId],
+    [adminFetch, syncHiddenId],
   );
 
   const toggleServicePrice = useCallback(
@@ -872,60 +587,53 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     async (service: ServiceItem) => {
       const id = service.id;
       const isDefault = DEFAULT_SERVICES.some((d) => d.id === id);
-      const serviceRef = doc(db, 'services', id);
-      try {
-        if (isDefault) {
-          const existsInDb =
-            Boolean(firestoreServices.find((s) => s.id === id)) || (await getDoc(serviceRef)).exists();
-          if (existsInDb) {
-            await updateDoc(serviceRef, buildServiceUpdateFields({ ...service, active: false, deleted: true }));
-          } else {
-            await setDoc(serviceRef, buildServiceCreatePayload({ ...service, active: false, deleted: true }, id));
-          }
-          await syncHiddenId('hiddenServiceIds', id, true);
-          setFirestoreServices((prev) => [
-            ...prev.filter((item) => item.id !== id),
-            { ...service, active: false, deleted: true, source: 'firestore' },
-          ]);
-        } else {
-          await deleteDoc(serviceRef);
-          setFirestoreServices((prev) => prev.filter((item) => item.id !== id));
+      if (isDefault) {
+        const res = await adminFetch(`/api/admin/services/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ ...service, id, active: false, deleted: true }),
+        });
+        const data = await parseJsonSafe(res);
+        if (!res.ok) {
+          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete service.');
         }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, `services/${id}`);
+        await syncHiddenId('hiddenServiceIds', id, true);
+        setServerServices((prev) => [
+          ...prev.filter((item) => item.id !== id),
+          { ...service, active: false, deleted: true, source: 'server' },
+        ]);
+      } else {
+        const res = await adminFetch(`/api/admin/services/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok) {
+          const data = await parseJsonSafe(res);
+          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete service.');
+        }
+        setServerServices((prev) => prev.filter((item) => item.id !== id));
       }
     },
-    [firestoreServices, syncHiddenId],
+    [adminFetch, syncHiddenId],
   );
 
   // --- Offers CRUD ---
   const saveOffer = useCallback(
     async (offer: OfferItem) => {
       const id = sanitizeId(offer.id || `offer-${slugify(offer.title)}`);
-      const offerRef = doc(db, 'offers', id);
-      const existingFs = firestoreOffers.find((o) => o.id === id);
-      let isCreate = !existingFs;
-      try {
-        if (!existingFs) {
-          isCreate = !(await getDoc(offerRef)).exists();
-        }
-        if (isCreate) {
-          await setDoc(offerRef, buildOfferCreatePayload({ ...offer, deleted: false }, id));
-        } else {
-          await updateDoc(offerRef, buildOfferUpdateFields({ ...offer, id, deleted: false }));
-        }
-        setFirestoreOffers((prev) => [
-          ...prev.filter((item) => item.id !== id),
-          { ...offer, id, deleted: false, source: 'firestore' },
-        ]);
-        if (DEFAULT_OFFERS.some((d) => d.id === id)) {
-          await syncHiddenId('hiddenOfferIds', id, !offer.active);
-        }
-      } catch (err) {
-        handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, `offers/${id}`);
+      const res = await adminFetch(`/api/admin/offers/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...offer, id, deleted: false }),
+      });
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to save offer.');
+      }
+      const saved = (data.offer as OfferItem) || { ...offer, id, deleted: false, source: 'server' };
+      setServerOffers((prev) => [...prev.filter((item) => item.id !== id), saved]);
+      if (DEFAULT_OFFERS.some((d) => d.id === id)) {
+        await syncHiddenId('hiddenOfferIds', id, !saved.active);
       }
     },
-    [firestoreOffers, syncHiddenId],
+    [adminFetch, syncHiddenId],
   );
 
   const toggleOfferActive = useCallback(
@@ -939,66 +647,55 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     async (offer: OfferItem) => {
       const id = offer.id;
       const isDefault = DEFAULT_OFFERS.some((d) => d.id === id);
-      const offerRef = doc(db, 'offers', id);
-      try {
-        if (isDefault) {
-          const existsInDb =
-            Boolean(firestoreOffers.find((o) => o.id === id)) || (await getDoc(offerRef)).exists();
-          if (existsInDb) {
-            await updateDoc(offerRef, buildOfferUpdateFields({ ...offer, active: false, deleted: true }));
-          } else {
-            await setDoc(offerRef, buildOfferCreatePayload({ ...offer, active: false, deleted: true }, id));
-          }
-          await syncHiddenId('hiddenOfferIds', id, true);
-          setFirestoreOffers((prev) => [
-            ...prev.filter((item) => item.id !== id),
-            { ...offer, active: false, deleted: true, source: 'firestore' },
-          ]);
-        } else {
-          await deleteDoc(offerRef);
-          setFirestoreOffers((prev) => prev.filter((item) => item.id !== id));
+      if (isDefault) {
+        const res = await adminFetch(`/api/admin/offers/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ ...offer, id, active: false, deleted: true }),
+        });
+        if (!res.ok) {
+          const data = await parseJsonSafe(res);
+          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete offer.');
         }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, `offers/${id}`);
+        await syncHiddenId('hiddenOfferIds', id, true);
+        setServerOffers((prev) => [
+          ...prev.filter((item) => item.id !== id),
+          { ...offer, active: false, deleted: true, source: 'server' },
+        ]);
+      } else {
+        const res = await adminFetch(`/api/admin/offers/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok) {
+          const data = await parseJsonSafe(res);
+          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete offer.');
+        }
+        setServerOffers((prev) => prev.filter((item) => item.id !== id));
       }
     },
-    [firestoreOffers, syncHiddenId],
+    [adminFetch, syncHiddenId],
   );
 
-  // --- Clients CRUD (Admin Only) ---
+  // --- Clients CRUD ---
   const saveClient = useCallback(
     async (client: ClientItem) => {
       const id = sanitizeId(client.id || `client-${slugify(client.name)}`);
-      const clientRef = doc(db, 'clients', id);
-      const existingFs = firestoreClients.find((c) => c.id === id);
-      let isCreate = !existingFs;
-      try {
-        if (!existingFs) {
-          isCreate = !(await getDoc(clientRef)).exists();
-        }
-        if (isCreate) {
-          await setDoc(clientRef, buildClientCreatePayload({ ...client, deleted: false }, id));
-        } else {
-          await updateDoc(clientRef, buildClientUpdateFields({ ...client, id, deleted: false }));
-        }
-        setFirestoreClients((prev) => [
-          ...prev.filter((item) => item.id !== id),
-          {
-            ...client,
-            id,
-            initials: (client.initials || getInitials(client.name)).toUpperCase().slice(0, 6),
-            deleted: false,
-            source: 'firestore',
-          },
-        ]);
-        if (DEFAULT_CLIENTS.some((d) => d.id === id)) {
-          await syncHiddenId('hiddenClientIds', id, !client.active);
-        }
-      } catch (err) {
-        handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, `clients/${id}`);
+      const initials = (client.initials || getInitials(client.name)).toUpperCase().slice(0, 6);
+      const res = await adminFetch(`/api/admin/clients/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...client, id, initials, deleted: false }),
+      });
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to save client.');
+      }
+      const saved =
+        (data.client as ClientItem) || { ...client, id, initials, deleted: false, source: 'server' };
+      setServerClients((prev) => [...prev.filter((item) => item.id !== id), saved]);
+      if (DEFAULT_CLIENTS.some((d) => d.id === id)) {
+        await syncHiddenId('hiddenClientIds', id, !saved.active);
       }
     },
-    [firestoreClients, syncHiddenId],
+    [adminFetch, syncHiddenId],
   );
 
   const toggleClientActive = useCallback(
@@ -1012,60 +709,53 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     async (client: ClientItem) => {
       const id = client.id;
       const isDefault = DEFAULT_CLIENTS.some((d) => d.id === id);
-      const clientRef = doc(db, 'clients', id);
-      try {
-        if (isDefault) {
-          const existsInDb =
-            Boolean(firestoreClients.find((c) => c.id === id)) || (await getDoc(clientRef)).exists();
-          if (existsInDb) {
-            await updateDoc(clientRef, buildClientUpdateFields({ ...client, active: false, deleted: true }));
-          } else {
-            await setDoc(clientRef, buildClientCreatePayload({ ...client, active: false, deleted: true }, id));
-          }
-          await syncHiddenId('hiddenClientIds', id, true);
-          setFirestoreClients((prev) => [
-            ...prev.filter((item) => item.id !== id),
-            { ...client, active: false, deleted: true, source: 'firestore' },
-          ]);
-        } else {
-          await deleteDoc(clientRef);
-          setFirestoreClients((prev) => prev.filter((item) => item.id !== id));
+      if (isDefault) {
+        const res = await adminFetch(`/api/admin/clients/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ ...client, id, active: false, deleted: true }),
+        });
+        if (!res.ok) {
+          const data = await parseJsonSafe(res);
+          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete client.');
         }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, `clients/${id}`);
+        await syncHiddenId('hiddenClientIds', id, true);
+        setServerClients((prev) => [
+          ...prev.filter((item) => item.id !== id),
+          { ...client, active: false, deleted: true, source: 'server' },
+        ]);
+      } else {
+        const res = await adminFetch(`/api/admin/clients/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok) {
+          const data = await parseJsonSafe(res);
+          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete client.');
+        }
+        setServerClients((prev) => prev.filter((item) => item.id !== id));
       }
     },
-    [firestoreClients, syncHiddenId],
+    [adminFetch, syncHiddenId],
   );
 
-  // --- Reviews CRUD (Admin Only) ---
+  // --- Reviews CRUD ---
   const saveReview = useCallback(
     async (review: ReviewItem) => {
       const id = sanitizeId(review.id || `review-${slugify(review.authorName)}`);
-      const reviewRef = doc(db, 'reviews', id);
-      const existingFs = firestoreReviews.find((r) => r.id === id);
-      let isCreate = !existingFs;
-      try {
-        if (!existingFs) {
-          isCreate = !(await getDoc(reviewRef)).exists();
-        }
-        if (isCreate) {
-          await setDoc(reviewRef, buildReviewCreatePayload({ ...review, deleted: false }, id));
-        } else {
-          await updateDoc(reviewRef, buildReviewUpdateFields({ ...review, id, deleted: false }));
-        }
-        setFirestoreReviews((prev) => [
-          ...prev.filter((item) => item.id !== id),
-          { ...review, id, deleted: false, source: 'firestore' },
-        ]);
-        if (DEFAULT_REVIEWS.some((d) => d.id === id)) {
-          await syncHiddenId('hiddenReviewIds', id, !review.active);
-        }
-      } catch (err) {
-        handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, `reviews/${id}`);
+      const res = await adminFetch(`/api/admin/reviews/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...review, id, deleted: false }),
+      });
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to save review.');
+      }
+      const saved = (data.review as ReviewItem) || { ...review, id, deleted: false, source: 'server' };
+      setServerReviews((prev) => [...prev.filter((item) => item.id !== id), saved]);
+      if (DEFAULT_REVIEWS.some((d) => d.id === id)) {
+        await syncHiddenId('hiddenReviewIds', id, !saved.active);
       }
     },
-    [firestoreReviews, syncHiddenId],
+    [adminFetch, syncHiddenId],
   );
 
   const toggleReviewActive = useCallback(
@@ -1079,91 +769,109 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     async (review: ReviewItem) => {
       const id = review.id;
       const isDefault = DEFAULT_REVIEWS.some((d) => d.id === id);
-      const reviewRef = doc(db, 'reviews', id);
-      try {
-        if (isDefault) {
-          const existsInDb =
-            Boolean(firestoreReviews.find((r) => r.id === id)) || (await getDoc(reviewRef)).exists();
-          if (existsInDb) {
-            await updateDoc(reviewRef, buildReviewUpdateFields({ ...review, active: false, deleted: true }));
-          } else {
-            await setDoc(reviewRef, buildReviewCreatePayload({ ...review, active: false, deleted: true }, id));
-          }
-          await syncHiddenId('hiddenReviewIds', id, true);
-          setFirestoreReviews((prev) => [
-            ...prev.filter((item) => item.id !== id),
-            { ...review, active: false, deleted: true, source: 'firestore' },
-          ]);
-        } else {
-          await deleteDoc(reviewRef);
-          setFirestoreReviews((prev) => prev.filter((item) => item.id !== id));
+      if (isDefault) {
+        const res = await adminFetch(`/api/admin/reviews/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ ...review, id, active: false, deleted: true }),
+        });
+        if (!res.ok) {
+          const data = await parseJsonSafe(res);
+          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete review.');
         }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, `reviews/${id}`);
+        await syncHiddenId('hiddenReviewIds', id, true);
+        setServerReviews((prev) => [
+          ...prev.filter((item) => item.id !== id),
+          { ...review, active: false, deleted: true, source: 'server' },
+        ]);
+      } else {
+        const res = await adminFetch(`/api/admin/reviews/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok) {
+          const data = await parseJsonSafe(res);
+          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete review.');
+        }
+        setServerReviews((prev) => prev.filter((item) => item.id !== id));
       }
     },
-    [firestoreReviews, syncHiddenId],
+    [adminFetch, syncHiddenId],
   );
 
   // --- Enquiries ---
-  const submitEnquiry = useCallback(async (input: SubmitEnquiryInput): Promise<EnquiryItem> => {
-    const enquiryRef = generateEnquiryRef();
-    const id = sanitizeId(`enq-${enquiryRef.toLowerCase()}-${Date.now().toString(36)}`);
-    const submittedAtIso = new Date().toISOString();
-    const payload = {
-      id,
-      enquiryRef,
-      customerName: truncate(input.customerName, 120),
-      mobileNumber: truncate(input.mobileNumber, 24),
-      whatsappNumber: truncate(input.whatsappNumber || input.mobileNumber, 24),
-      email: truncate(input.email.toLowerCase(), 160),
-      serviceCategory: truncate(input.serviceCategory || 'General Consultation', 120),
-      serviceName: truncate(input.serviceName || 'General Enquiry', 160),
-      serviceId: truncate(input.serviceId || '', 100),
-      message: truncate(input.message || '', 2000),
-      preferredContact: input.preferredContact,
-      status: 'new' as EnquiryStatus,
-      adminNotes: '',
-      submittedAtIso,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
+  const submitEnquiry = useCallback(
+    async (input: SubmitEnquiryInput): Promise<EnquiryItem> => {
+      const payload = {
+        customerName: truncate(input.customerName, 120),
+        mobileNumber: truncate(input.mobileNumber, 24),
+        whatsappNumber: truncate(input.whatsappNumber || input.mobileNumber, 24),
+        email: truncate(input.email.toLowerCase(), 160),
+        serviceCategory: truncate(input.serviceCategory || 'General Consultation', 120),
+        serviceName: truncate(input.serviceName || 'General Enquiry', 160),
+        serviceId: truncate(input.serviceId || '', 100),
+        message: truncate(input.message || '', 2000),
+        preferredContact: input.preferredContact,
+      };
 
-    try {
-      await setDoc(doc(db, 'enquiries', id), payload);
-      return { ...payload };
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, `enquiries/${id}`);
-    }
-  }, []);
+      const res = isAdmin
+        ? await adminFetch('/api/admin/enquiries', {
+            method: 'POST',
+            body: JSON.stringify({
+              ...payload,
+              status: input.status || 'new',
+              adminNotes: input.adminNotes || '',
+            }),
+          })
+        : await fetch('/api/public/enquiries', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        throw new Error(
+          typeof data.error === 'string' ? data.error : 'Could not submit enquiry. Please try again.',
+        );
+      }
+      const savedItem = data.enquiry as EnquiryItem;
+      if (isAdmin && savedItem) {
+        setEnquiries((prev) => [savedItem, ...prev.filter((e) => e.id !== savedItem.id)]);
+      }
+      return savedItem;
+    },
+    [isAdmin, adminFetch],
+  );
 
   const updateEnquiry = useCallback(
     async (enquiry: EnquiryItem, status: EnquiryStatus, adminNotes: string) => {
       const notes = truncate(adminNotes, 1500);
-      try {
-        await updateDoc(doc(db, 'enquiries', enquiry.id), {
-          status,
-          adminNotes: notes,
-          updatedAt: serverTimestamp(),
-        });
-        setEnquiries((prev) =>
-          prev.map((e) => (e.id === enquiry.id ? { ...e, status, adminNotes: notes } : e)),
-        );
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `enquiries/${enquiry.id}`);
+      const res = await adminFetch(`/api/admin/enquiries/${encodeURIComponent(enquiry.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status, adminNotes: notes }),
+      });
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to update enquiry.');
       }
+      const updated = (data.enquiry as EnquiryItem) || { ...enquiry, status, adminNotes: notes };
+      setEnquiries((prev) => prev.map((e) => (e.id === enquiry.id ? updated : e)));
     },
-    [],
+    [adminFetch],
   );
 
-  const deleteEnquiry = useCallback(async (enquiryId: string) => {
-    try {
-      await deleteDoc(doc(db, 'enquiries', enquiryId));
+  const deleteEnquiry = useCallback(
+    async (enquiryId: string) => {
+      const res = await adminFetch(`/api/admin/enquiries/${encodeURIComponent(enquiryId)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const data = await parseJsonSafe(res);
+        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to delete enquiry.');
+      }
       setEnquiries((prev) => prev.filter((e) => e.id !== enquiryId));
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `enquiries/${enquiryId}`);
-    }
-  }, []);
+    },
+    [adminFetch],
+  );
 
   return (
     <AppDataContext.Provider
@@ -1181,17 +889,18 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         loadingPublic,
         loadingEnquiries,
         authReady,
-        user,
+        authStatus,
+        adminSession,
+        activeSessionsCount,
         isAdmin,
         authError,
         authNotice,
         clearAuthMessages,
-        signInAdmin,
+        refreshAuthStatus,
+        setupAdminAccount,
         signInAdminWithCredentials,
-        registerAdminAccount,
-        sendAdminPasswordReset,
-        resendAdminVerification,
-        refreshAdminSession,
+        changeAdminPassword,
+        signOutOtherSessions,
         signOutAdmin,
         refreshPublicData,
         loadAdminData,

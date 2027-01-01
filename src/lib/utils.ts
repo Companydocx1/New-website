@@ -4,19 +4,23 @@ import { ServiceItem, SiteSettings } from '../types';
 export const ASSET_IMAGES = {
   logo: '/assets/aistudio/Company_Docx_logo_e1b01a3d.jpeg',
   poster: '/assets/aistudio/Professional_Law___Accounting_Services_List_49a3eec9.png',
-  hero: '/src/assets/images/hero_law_firm_office_1797783405050.jpg',
-  corporate: '/src/assets/images/corporate_formation_legal_1797783404836.jpg',
-  accounting: '/src/assets/images/tax_accounting_advisory_1797783404338.jpg',
+  royalHero: '/src/assets/images/royal_hero_chamber_1798724748838.jpg',
+  royalPillars: '/src/assets/images/royal_gold_pillars_1798724749277.jpg',
+  hero: '/src/assets/images/fresh_hero_chamber_1798711724447.jpg',
+  corporate: '/src/assets/images/fresh_corporate_desk_1798711726698.jpg',
+  accounting: '/src/assets/images/fresh_tax_ledger_1798711726312.jpg',
   ipr: '/src/assets/images/ipr_licensing_compliance_1797783405904.jpg',
-  offerBanner: '/src/assets/images/offer_banner_advisory_1797783405550.jpg',
+  offerBanner: '/src/assets/images/fresh_offer_lounge_1798711726197.jpg',
 };
 
 export const IMAGE_PRESET_OPTIONS = [
-  { label: 'Executive Boardroom', url: ASSET_IMAGES.hero },
+  { label: 'Royal Executive Boardroom', url: ASSET_IMAGES.royalHero },
+  { label: 'Obsidian Desk & Brass Scales', url: ASSET_IMAGES.royalPillars },
+  { label: 'Chennai Executive Chamber', url: ASSET_IMAGES.hero },
   { label: 'Corporate & Legal Desk', url: ASSET_IMAGES.corporate },
-  { label: 'Tax & Accounting Advisory', url: ASSET_IMAGES.accounting },
+  { label: 'Tax & Accounting Studio', url: ASSET_IMAGES.accounting },
   { label: 'IPR & Certification Seal', url: ASSET_IMAGES.ipr },
-  { label: 'Consultation Lounge Banner', url: ASSET_IMAGES.offerBanner },
+  { label: 'Client Advisory Lounge', url: ASSET_IMAGES.offerBanner },
 ];
 
 export function formatINR(value: number): string {
@@ -99,6 +103,12 @@ export function buildWhatsAppUrl(whatsapp: string, message: string): string {
   const digits = whatsapp.replace(/[^\d]/g, '');
   const normalized = digits.length === 10 ? `91${digits}` : digits;
   return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
+}
+
+export function buildMapEmbedUrl(address: string, firmName?: string): string {
+  const cleanAddress = (address || 'No. 623, Anna Salai, Thousand Lights, Chennai - 600006.').trim();
+  const label = firmName ? ` (${firmName.trim()})` : '';
+  return `https://maps.google.com/maps?q=${encodeURIComponent(`${cleanAddress}${label}`)}&z=16&output=embed`;
 }
 
 export function generateEnquiryRef(): string {

@@ -41,7 +41,7 @@ export interface ServiceItem {
   sortOrder: number;
   createdAt?: unknown;
   updatedAt?: unknown;
-  source?: 'default' | 'firestore';
+  source?: 'default' | 'firestore' | 'server';
 }
 
 export interface OfferItem {
@@ -58,7 +58,7 @@ export interface OfferItem {
   deleted: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
-  source?: 'default' | 'firestore';
+  source?: 'default' | 'firestore' | 'server';
 }
 
 export type PreferredContact = 'Call' | 'WhatsApp' | 'Email';
@@ -96,7 +96,7 @@ export interface ClientItem {
   sortOrder: number;
   createdAt?: unknown;
   updatedAt?: unknown;
-  source?: 'default' | 'firestore';
+  source?: 'default' | 'firestore' | 'server';
 }
 
 export type ReviewChannel = 'google' | 'whatsapp';
@@ -116,7 +116,7 @@ export interface ReviewItem {
   sortOrder: number;
   createdAt?: unknown;
   updatedAt?: unknown;
-  source?: 'default' | 'firestore';
+  source?: 'default' | 'firestore' | 'server';
 }
 
 export type SurfaceTheme = 'light' | 'ivory' | 'slate';

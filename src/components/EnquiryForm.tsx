@@ -118,19 +118,21 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
     const waText = `Hello ${settings.firmName}, I just submitted enquiry ${submitted.enquiryRef} for ${submitted.serviceName}. Name: ${submitted.customerName}, Phone: ${submitted.mobileNumber}.`;
     return (
       <div className="bg-white border border-[var(--surface-border)] p-6 sm:p-8 text-center">
-        <div className="w-12 h-12 mx-auto rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4">
+        <div className="w-12 h-12 mx-auto border border-emerald-200 bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4">
           <CheckCircle2 className="w-6 h-6" />
         </div>
-        <h3 className="font-display text-2xl font-semibold text-[var(--brand-primary)] mb-2">
+        <h3 className="font-display text-3xl font-semibold text-[var(--brand-primary)] mb-2">
           Enquiry Received
         </h3>
-        <p className="text-sm text-slate-600 mb-5 max-w-md mx-auto">
+        <p className="text-sm text-[var(--text-secondary)] mb-5 max-w-md mx-auto">
           Thank you, <span className="font-semibold text-[var(--brand-primary)]">{submitted.customerName}</span>.
           Your request for <span className="font-medium">{submitted.serviceName}</span> has been recorded.
         </p>
 
         <div className="inline-block bg-[var(--surface-subtle)] border border-[var(--surface-border)] px-5 py-3 mb-6">
-          <span className="block text-xs text-slate-500 mb-0.5">Reference Enquiry ID</span>
+          <span className="block text-[11px] uppercase tracking-wider text-[var(--text-muted)] mb-0.5">
+            Reference Enquiry ID
+          </span>
           <span className="font-mono-data text-base font-medium text-[var(--brand-primary)]">
             {submitted.enquiryRef}
           </span>
@@ -141,21 +143,21 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             href={buildWhatsAppUrl(settings.whatsapp, waText)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#128C7E] text-white hover:bg-[#0E7266] rounded-sm transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#128C7E] text-white hover:bg-[#0E7266] transition-colors"
           >
             <MessageCircle className="w-4 h-4" />
             Continue on WhatsApp
           </a>
           <a
             href={`tel:${normalizeDigitsForTel(settings.phone)}`}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold border border-[var(--brand-primary)]/25 text-[var(--brand-primary)] hover:border-[var(--brand-primary)] rounded-sm transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold border border-[var(--brand-primary)]/25 text-[var(--brand-primary)] hover:border-[var(--brand-primary)] transition-colors"
           >
             <Phone className="w-4 h-4" />
             Call {settings.phone}
           </a>
           <a
             href={`mailto:${settings.email}?subject=${encodeURIComponent(`Enquiry ${submitted.enquiryRef}: ${submitted.serviceName}`)}`}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold border border-[var(--surface-border)] text-slate-700 hover:bg-[var(--surface-subtle)] rounded-sm transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold border border-[var(--surface-border)] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] transition-colors"
           >
             <Mail className="w-4 h-4" />
             Email Us
@@ -172,7 +174,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             setEmail('');
             setMessage('');
           }}
-          className="text-xs font-medium text-[var(--brand-primary)] underline underline-offset-4 hover:text-[var(--brand-accent)] cursor-pointer"
+          className="text-xs font-medium text-[var(--brand-primary)] underline underline-offset-4 hover:text-[var(--brand-accent-hover)] cursor-pointer"
         >
           Submit another enquiry
         </button>
@@ -183,15 +185,17 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
   return (
     <form
       onSubmit={handleSubmit}
-      className={`bg-white border border-[var(--surface-border)] ${compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'}`}
+      className={`bg-white border border-[var(--surface-border)] border-t-0 ${compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'}`}
       noValidate
     >
       {heading && (
         <div className="mb-6">
-          <h3 className="font-display text-2xl font-semibold text-[var(--brand-primary)] mb-1.5">
+          <h3 className="font-display text-2xl sm:text-3xl font-bold text-[var(--brand-primary)] mb-1.5">
             {heading}
           </h3>
-          {subheading && <p className="text-sm text-slate-600 leading-relaxed">{subheading}</p>}
+          {subheading && (
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{subheading}</p>
+          )}
         </div>
       )}
 
@@ -206,7 +210,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
 
       <div className={`grid grid-cols-1 ${compact ? 'gap-4' : 'sm:grid-cols-2 gap-4'}`}>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
             Customer Name *
           </label>
           <input
@@ -216,12 +220,12 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             value={customerName}
             onChange={(e) => setCustomerName(e.target.value)}
             placeholder="Your full name"
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-slate-900 rounded-sm focus-ring"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
             Mobile Number *
           </label>
           <input
@@ -231,14 +235,16 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             value={mobileNumber}
             onChange={(e) => setMobileNumber(e.target.value)}
             placeholder="+91 98XXXXXXXX"
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-slate-900 rounded-sm focus-ring tabular-nums"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring tabular-nums"
           />
         </div>
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-semibold text-slate-700">WhatsApp Number</label>
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
+            <label className="text-xs font-semibold text-[var(--text-secondary)]">
+              WhatsApp Number
+            </label>
+            <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={sameAsMobile}
@@ -255,12 +261,12 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             value={sameAsMobile ? mobileNumber : whatsappNumber}
             onChange={(e) => setWhatsappNumber(e.target.value)}
             placeholder="+91 98XXXXXXXX"
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white disabled:bg-[var(--surface-subtle)] disabled:text-slate-500 text-slate-900 rounded-sm focus-ring tabular-nums"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] text-[var(--text-primary)] focus-ring tabular-nums"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
             Email Address *
           </label>
           <input
@@ -270,18 +276,18 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@company.com"
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-slate-900 rounded-sm focus-ring"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
             Service Category
           </label>
           <select
             value={serviceCategory}
             onChange={(e) => setServiceCategory(e.target.value)}
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-slate-900 rounded-sm focus-ring"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring"
           >
             {SERVICE_CATEGORIES.map((cat) => (
               <option key={cat.id} value={cat.name}>
@@ -292,13 +298,13 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
             Required Service *
           </label>
           <select
             value={serviceName}
             onChange={(e) => setServiceName(e.target.value)}
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-slate-900 rounded-sm focus-ring"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring"
           >
             {filteredServices.map((s) => (
               <option key={s.id} value={s.name}>
@@ -310,7 +316,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
         </div>
 
         <div className={compact ? '' : 'sm:col-span-2'}>
-          <span className="block text-xs font-semibold text-slate-700 mb-2">
+          <span className="block text-xs font-semibold text-[var(--text-secondary)] mb-2">
             Preferred Contact Method
           </span>
           <div className="grid grid-cols-3 gap-2">
@@ -321,10 +327,10 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
                   key={method}
                   type="button"
                   onClick={() => setPreferredContact(method)}
-                  className={`py-2 px-3 text-xs font-semibold border rounded-sm transition-colors cursor-pointer ${
+                  className={`py-2 px-3 text-xs font-semibold border transition-colors cursor-pointer ${
                     active
                       ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]'
-                      : 'bg-white text-slate-700 border-[var(--surface-border)] hover:border-[var(--brand-primary)]/40'
+                      : 'bg-white text-[var(--text-secondary)] border-[var(--surface-border)] hover:border-[var(--brand-primary)]/40'
                   }`}
                 >
                   {method}
@@ -335,7 +341,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
         </div>
 
         <div className={compact ? '' : 'sm:col-span-2'}>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
             Message / Requirement Details
           </label>
           <textarea
@@ -344,7 +350,7 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Briefly describe your business type, state, timeline, or question..."
-            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-slate-900 rounded-sm focus-ring resize-y"
+            className="w-full px-3.5 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring resize-y"
           />
         </div>
       </div>
@@ -353,13 +359,13 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] disabled:opacity-60 rounded-sm transition-colors cursor-pointer"
+          className="group inline-flex items-center justify-center gap-2 px-7 py-3.5 text-xs font-extrabold uppercase tracking-[0.09em] bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-accent)] hover:text-[var(--brand-primary-deep)] disabled:opacity-60 transition-colors cursor-pointer"
         >
-          <Send className="w-4 h-4 text-[var(--brand-accent)]" />
+          <Send className="w-4 h-4 text-[var(--brand-accent)] group-hover:text-[var(--brand-primary-deep)]" />
           {submitting ? 'Submitting Enquiry...' : 'Submit Enquiry'}
         </button>
 
-        <div className="flex items-center gap-4 text-xs text-slate-500">
+        <div className="flex items-center gap-4 text-xs text-[var(--text-muted)]">
           <a
             href={buildWhatsAppUrl(
               settings.whatsapp,
@@ -367,14 +373,14 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({
             )}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-[var(--brand-primary)] hover:text-[var(--brand-accent)]"
+            className="inline-flex items-center gap-1 font-medium text-[var(--brand-primary)] hover:text-[var(--brand-accent-hover)]"
           >
             <MessageCircle className="w-3.5 h-3.5" />
             WhatsApp
           </a>
           <a
             href={`tel:${normalizeDigitsForTel(settings.phone)}`}
-            className="inline-flex items-center gap-1 font-medium text-[var(--brand-primary)] hover:text-[var(--brand-accent)]"
+            className="inline-flex items-center gap-1 font-medium text-[var(--brand-primary)] hover:text-[var(--brand-accent-hover)]"
           >
             <Phone className="w-3.5 h-3.5" />
             Call

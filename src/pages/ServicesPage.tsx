@@ -4,7 +4,8 @@ import { CategoryId } from '../types';
 import { useAppData } from '../context/AppDataContext';
 import { SERVICE_CATEGORIES } from '../data/categories';
 import { EnquiryForm } from '../components/EnquiryForm';
-import { formatINR, getServiceCode, getShortTimeline } from '../lib/utils';
+import { SafeImage } from '../components/SafeImage';
+import { ASSET_IMAGES, formatINR, getServiceCode, getShortTimeline } from '../lib/utils';
 
 interface ServicesPageProps {
   initialCategory?: CategoryId;
@@ -42,27 +43,47 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
       : SERVICE_CATEGORIES.find((c) => c.id === selectedCategory) || null;
 
   return (
-    <div className="bg-[var(--surface-canvas)]">
-      {/* Banner */}
-      <section className="bg-[var(--brand-primary)] text-white py-14 lg:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-xs font-semibold tracking-[0.14em] text-[var(--brand-accent)] uppercase mb-2">
-            Practice Catalog & Fee Structure
-          </p>
-          <h1 className="font-display text-3xl sm:text-5xl font-semibold text-white mb-4">
+    <div className="bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+      {/* Royal Navy Hero Banner */}
+      <section className="relative bg-[var(--brand-primary-deep)] text-white overflow-hidden border-b-2 border-[var(--brand-accent)]">
+        <div className="absolute inset-0">
+          <SafeImage
+            src={ASSET_IMAGES.royalHero}
+            alt="Executive law and accounting chamber"
+            className="w-full h-full object-cover opacity-28"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(108deg, rgba(3, 15, 31, 0.96) 0%, rgba(5, 25, 51, 0.88) 55%, rgba(3, 15, 31, 0.72) 100%)',
+            }}
+          />
+        </div>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-18">
+          <div className="flex items-center gap-3 mb-3.5">
+            <span className="w-10 h-[2px] bg-[var(--brand-accent)]" aria-hidden="true" />
+            <p className="eyebrow-gold">Practice Catalog & Fee Schedule</p>
+          </div>
+          <h1
+            className="font-display font-bold text-white leading-[1.08] mb-4"
+            style={{ fontSize: 'clamp(2.3rem, 4.2vw, 3.55rem)' }}
+          >
             Our Professional Services ({publicServices.length})
           </h1>
+          <div className="w-20 royal-divider mb-4" aria-hidden="true" />
           <p className="text-base text-slate-200 max-w-2xl leading-relaxed">
-            Explore {publicServices.length} corporate, legal, intellectual property, NGO, GST,
-            tax, advisory, licensing, and digital services organized into 10 specialized divisions.
+            Explore {publicServices.length} corporate, legal, intellectual property, NGO, GST, tax,
+            advisory, licensing, and digital services organized across 10 specialized divisions.
           </p>
         </div>
       </section>
 
-      {/* Filter Toolbar */}
-      <section className="border-b border-[var(--surface-border)] bg-white sticky top-16 lg:top-[72px] z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+      {/* Sticky Hairline Filter Toolbar */}
+      <section className="border-b border-[var(--surface-border)] bg-[var(--surface-canvas)]/98 backdrop-blur-md sticky top-[68px] lg:top-[78px] z-30 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between pb-3">
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -70,7 +91,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search any service (e.g. Private Limited, GST, FSSAI)..."
-                className="w-full pl-10 pr-9 py-2.5 text-sm border border-[var(--surface-border)] rounded-sm bg-white text-slate-900 focus-ring"
+                className="w-full pl-10 pr-9 py-2.5 text-sm border border-[var(--surface-border)] bg-white text-[var(--text-primary)] focus-ring"
               />
               {search && (
                 <button
@@ -84,22 +105,27 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
               )}
             </div>
 
-            <span className="text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap">
+            <span className="font-mono-data text-xs text-[var(--text-muted)] tabular-nums whitespace-nowrap">
               Showing {filtered.length} of {publicServices.length} services
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="flex items-center gap-5 overflow-x-auto" role="tablist">
             <button
               type="button"
+              role="tab"
+              aria-selected={selectedCategory === 'ALL'}
               onClick={() => setSelectedCategory('ALL')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`relative pb-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 selectedCategory === 'ALL'
-                  ? 'bg-[var(--brand-primary)] text-white'
-                  : 'bg-[var(--surface-subtle)] text-slate-700 hover:bg-slate-200'
+                  ? 'text-[var(--brand-primary)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--brand-primary)]'
               }`}
             >
-              All 10 Divisions ({publicServices.length})
+              All Divisions ({publicServices.length})
+              {selectedCategory === 'ALL' && (
+                <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-[var(--brand-accent)]" />
+              )}
             </button>
             {SERVICE_CATEGORIES.map((cat) => {
               const count = publicServices.filter((s) => s.categoryId === cat.id).length;
@@ -108,14 +134,19 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                 <button
                   key={cat.id}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`relative pb-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[var(--brand-primary)] text-white'
-                      : 'bg-[var(--surface-subtle)] text-slate-700 hover:bg-slate-200'
+                      ? 'text-[var(--brand-primary)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--brand-primary)]'
                   }`}
                 >
                   {cat.code}. {cat.shortName} ({count})
+                  {active && (
+                    <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-[var(--brand-accent)]" />
+                  )}
                 </button>
               );
             })}
@@ -123,24 +154,29 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
         </div>
       </section>
 
-      {/* Services Grid */}
+      {/* Services Ledger Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
         {activeCategoryObj && (
           <div className="mb-8 pb-5 border-b border-[var(--surface-border)]">
+            <p className="font-mono-data text-xs text-[var(--brand-accent-hover)] mb-1">
+              Division {activeCategoryObj.code}
+            </p>
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--brand-primary)]">
-              {activeCategoryObj.code}. {activeCategoryObj.name}
+              {activeCategoryObj.name}
             </h2>
-            <p className="text-sm text-slate-600 mt-1.5">{activeCategoryObj.description}</p>
+            <p className="text-sm text-[var(--text-secondary)] mt-1.5">
+              {activeCategoryObj.description}
+            </p>
           </div>
         )}
 
         {filtered.length === 0 ? (
           <div className="bg-[var(--surface-subtle)] border border-[var(--surface-border)] p-12 text-center">
-            <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
+            <h3 className="font-display text-2xl font-semibold text-[var(--brand-primary)] mb-2">
               No matching services found
             </h3>
-            <p className="text-sm text-slate-600 mb-5">
-              Try clearing your search or selecting another service category.
+            <p className="text-sm text-[var(--text-secondary)] mb-5">
+              Try clearing your search or selecting another service division.
             </p>
             <button
               type="button"
@@ -148,7 +184,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                 setSearch('');
                 setSelectedCategory('ALL');
               }}
-              className="px-5 py-2.5 text-xs font-semibold bg-[var(--brand-primary)] text-white rounded-sm cursor-pointer"
+              className="px-5 py-2.5 text-xs font-semibold bg-[var(--brand-primary)] text-white cursor-pointer"
             >
               Show All Services
             </button>
@@ -156,32 +192,29 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filtered.map((service, idx) => (
-              <article
-                key={service.id}
-                className="bg-white border border-[var(--surface-border)] hover:border-[var(--brand-accent)] rounded-md p-6 transition-colors flex flex-col"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs font-mono-data mb-2">
+              <article key={service.id} className="royal-card p-6 sm:p-7 flex flex-col">
+                <div className="flex items-center justify-between gap-2 font-mono-data text-[11px] mb-2.5">
                   <span className="font-semibold text-[var(--brand-accent-hover)] tracking-wide">
-                    {getServiceCode(service.id)}
+                    {getServiceCode(service.id)} · {String(idx + 1).padStart(2, '0')}
                   </span>
-                  <span className="text-slate-500 tabular-nums">
+                  <span className="text-[var(--text-muted)] tabular-nums">
                     {getShortTimeline(service.processingTime)}
                   </span>
                 </div>
 
-                <p className="text-xs font-medium text-slate-500 mb-1.5 truncate">
+                <p className="text-xs text-[var(--text-muted)] mb-1.5 truncate">
                   {service.categoryName}
                 </p>
 
                 <button
                   type="button"
                   onClick={() => onNavigate(`/services/${service.slug}`)}
-                  className="text-left font-display text-lg font-bold text-[var(--brand-primary)] uppercase tracking-wide leading-snug hover:text-[var(--brand-accent-hover)] transition-colors cursor-pointer mb-3"
+                  className="text-left font-display text-xl font-semibold text-[var(--brand-primary)] leading-snug hover:text-[var(--brand-accent-hover)] transition-colors cursor-pointer mb-3"
                 >
-                  {String(idx + 1).padStart(2, '0')}. {service.name}
+                  {service.name}
                 </button>
 
-                <p className="text-sm text-slate-600 leading-relaxed line-clamp-3 mb-5 flex-1">
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3 mb-5 flex-1">
                   {service.shortDescription}
                 </p>
 
@@ -189,31 +222,31 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                   {service.showPrice ? (
                     <>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600">Govt. Statutory Fee</span>
-                        <span className="font-mono-data font-semibold text-[var(--brand-primary)] tabular-nums">
+                        <span className="text-[var(--text-muted)]">Govt. Statutory Fee</span>
+                        <span className="font-mono-data font-medium text-[var(--brand-primary)] tabular-nums">
                           {service.govtFee > 0
                             ? formatINR(service.govtFee)
                             : service.govtFeeLabel || formatINR(0)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600">Professional Fee</span>
-                        <span className="font-mono-data font-semibold text-[var(--brand-primary)] tabular-nums">
+                        <span className="text-[var(--text-muted)]">Professional Fee</span>
+                        <span className="font-mono-data font-medium text-[var(--brand-primary)] tabular-nums">
                           {formatINR(service.professionalFee)}
                         </span>
                       </div>
                     </>
                   ) : (
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-600">Indicative Fee</span>
+                      <span className="text-[var(--text-muted)]">Indicative Fee</span>
                       <span className="font-semibold text-[var(--brand-accent-hover)]">
                         Contact Us for Pricing
                       </span>
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-600">Required Documents</span>
-                    <span className="font-mono-data text-slate-700 tabular-nums">
+                    <span className="text-[var(--text-muted)]">Required Documents</span>
+                    <span className="font-mono-data text-[var(--text-secondary)] tabular-nums">
                       {service.requiredDocuments.length} docs
                     </span>
                   </div>
@@ -223,7 +256,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate(`/services/${service.slug}`)}
-                    className="py-2.5 px-3 text-xs font-semibold border border-[var(--surface-border)] text-[var(--brand-primary)] hover:border-[var(--brand-primary)] bg-white rounded-sm transition-colors cursor-pointer whitespace-nowrap"
+                    className="py-2.5 px-3 text-xs font-semibold border border-[var(--surface-border)] text-[var(--brand-primary)] hover:border-[var(--brand-primary)] bg-white transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Details & Docs
                   </button>
@@ -232,7 +265,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                     onClick={() =>
                       onNavigate(`/enquiry?serviceId=${encodeURIComponent(service.id)}`)
                     }
-                    className="py-2.5 px-3 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] rounded-sm transition-colors cursor-pointer whitespace-nowrap"
+                    className="py-2.5 px-3 text-xs font-semibold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-deep)] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Enquire Now
                   </button>
@@ -245,7 +278,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
 
       {/* Inline Enquiry Section */}
       <section className="bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] py-16">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 border-t-2 border-[var(--brand-accent)]">
           <EnquiryForm
             heading="Need Help Choosing the Right Registration or Licence?"
             subheading="Tell us about your business activity and state—our advisors will recommend the exact legal structure and compliance roadmap."

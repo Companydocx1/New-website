@@ -9,10 +9,10 @@ interface AdminSettingsTabProps {
 }
 
 const COLOR_PRESETS = [
-  { name: 'CompanyDocx Classic', primary: '#061D38', accent: '#C99A32' },
-  { name: 'Imperial Burgundy', primary: '#2B111C', accent: '#C59B43' },
-  { name: 'Chancery Forest', primary: '#0C2B24', accent: '#CFA03B' },
-  { name: 'Slate Counsel', primary: '#16202C', accent: '#B8892D' },
+  { name: 'Royal Sovereign Navy & Gold', primary: '#051933', accent: '#D4A53A' },
+  { name: 'Imperial Burgundy', primary: '#2B111C', accent: '#D4A53A' },
+  { name: 'Chancery Emerald', primary: '#082921', accent: '#D9AC42' },
+  { name: 'Obsidian Gold', primary: '#11151C', accent: '#D4A53A' },
 ];
 
 export const AdminSettingsTab: React.FC<AdminSettingsTabProps> = ({ onToast }) => {
@@ -39,7 +39,7 @@ export const AdminSettingsTab: React.FC<AdminSettingsTabProps> = ({ onToast }) =
     setSaving(true);
     try {
       await resetSiteSettingsToDefaults();
-      onToast('Website branding and colors reset to CompanyDocx defaults.');
+      onToast('Website branding and address reset to DILF COMPANYDOCX PRIVATE LIMITED defaults.');
     } finally {
       setSaving(false);
     }
@@ -53,7 +53,7 @@ export const AdminSettingsTab: React.FC<AdminSettingsTabProps> = ({ onToast }) =
             Website Customisation
           </h2>
           <p className="text-xs text-slate-600 mt-0.5">
-            Customize colors, theme, logo, hero banner, homepage content, and contact details without touching code.
+            Changes apply immediately across header, footer, About page, PDF checklists, and embedded office map.
           </p>
         </div>
 
