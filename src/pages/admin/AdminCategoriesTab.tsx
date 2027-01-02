@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FolderKanban, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { ServiceCategory } from '../../types';
 import { useAppData } from '../../context/AppDataContext';
+import { AdminModal } from '../../components/AdminModal';
 import { ASSET_IMAGES, sanitizeId, slugify } from '../../lib/utils';
 import { AdminImageField } from './AdminImageField';
 
@@ -202,29 +203,29 @@ export const AdminCategoriesTab: React.FC<AdminCategoriesTabProps> = ({ onToast 
       )}
 
       {editing && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
+        <AdminModal
+          onClose={() => setEditing(null)}
+          ariaLabel={isNew ? 'Add New Category' : `Edit Category: ${editing.name}`}
         >
           <form
             onSubmit={handleSave}
-            className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-2xl my-8 overflow-hidden modal-enter"
+            className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl modal-enter"
           >
-            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
+            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between shrink-0">
               <h3 className="font-display text-xl font-bold">
                 {isNew ? 'Add New Category' : `Edit Category: ${editing.name}`}
               </h3>
               <button
                 type="button"
                 onClick={() => setEditing(null)}
+                aria-label="Close modal"
                 className="p-1 text-white/80 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
@@ -324,7 +325,7 @@ export const AdminCategoriesTab: React.FC<AdminCategoriesTabProps> = ({ onToast 
               />
             </div>
 
-            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex justify-end gap-3">
+            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex justify-end gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setEditing(null)}
@@ -341,16 +342,12 @@ export const AdminCategoriesTab: React.FC<AdminCategoriesTabProps> = ({ onToast 
               </button>
             </div>
           </form>
-        </div>
+        </AdminModal>
       )}
 
       {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6 modal-enter">
+        <AdminModal onClose={() => setDeleteTarget(null)} ariaLabel="Delete Category">
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6 shadow-2xl modal-enter">
             <h3 className="font-display text-xl font-bold text-[var(--brand-primary)] mb-2">
               Delete Category?
             </h3>
@@ -374,7 +371,7 @@ export const AdminCategoriesTab: React.FC<AdminCategoriesTabProps> = ({ onToast 
               </button>
             </div>
           </div>
-        </div>
+        </AdminModal>
       )}
     </div>
   );

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Eye, EyeOff, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { ClientItem } from '../../types';
 import { useAppData } from '../../context/AppDataContext';
+import { AdminModal } from '../../components/AdminModal';
 import { SafeImage } from '../../components/SafeImage';
 import { getInitials, sanitizeId, slugify } from '../../lib/utils';
 import { AdminImageField } from './AdminImageField';
@@ -186,26 +187,29 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
       )}
 
       {editing && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
+        <AdminModal
+          onClose={() => setEditing(null)}
+          ariaLabel={isNew ? 'Add Client Organization' : `Edit Client: ${editing.name}`}
         >
-          <form onSubmit={handleSave} className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-xl my-8">
-            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
+          <form
+            onSubmit={handleSave}
+            className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl modal-enter"
+          >
+            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between shrink-0">
               <h3 className="font-display text-xl font-semibold">
                 {isNew ? 'Add Client Organization' : `Edit Client: ${editing.name}`}
               </h3>
               <button
                 type="button"
                 onClick={() => setEditing(null)}
+                aria-label="Close modal"
                 className="p-1 text-white/80 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Organization Name *
@@ -307,7 +311,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex justify-end gap-3">
+            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex justify-end gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setEditing(null)}
@@ -324,16 +328,12 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
               </button>
             </div>
           </form>
-        </div>
+        </AdminModal>
       )}
 
       {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6">
+        <AdminModal onClose={() => setDeleteTarget(null)} ariaLabel="Delete Client">
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6 shadow-2xl modal-enter">
             <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Client?
             </h3>
@@ -357,7 +357,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({ onToast }) => 
               </button>
             </div>
           </div>
-        </div>
+        </AdminModal>
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Download, Mail, MessageCircle, Phone, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { EnquiryItem, EnquiryStatus, PreferredContact } from '../../types';
+import { AdminModal } from '../../components/AdminModal';
 import { useAppData } from '../../context/AppDataContext';
 import {
   buildWhatsAppUrl,
@@ -344,13 +345,9 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
 
       {/* Detail Modal */}
       {selected && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-xl max-h-[90vh] overflow-y-auto">
-            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
+        <AdminModal onClose={() => setSelected(null)} ariaLabel={`Enquiry ${selected.enquiryRef}`}>
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl modal-enter">
+            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between shrink-0">
               <div>
                 <span className="font-mono-data text-xs text-[var(--brand-accent)] block">
                   {selected.enquiryRef}
@@ -360,13 +357,14 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
               <button
                 type="button"
                 onClick={() => setSelected(null)}
+                aria-label="Close modal"
                 className="p-1 text-white/80 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-5 text-sm">
+            <div className="p-6 space-y-5 text-sm overflow-y-auto flex-1 min-h-0">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-4 border-b border-[var(--surface-border)]">
                 <div>
                   <span className="text-[11px] text-slate-500 block">Service</span>
@@ -465,7 +463,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex items-center justify-between gap-3">
+            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex items-center justify-between gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setDeleteTarget(selected)}
@@ -493,31 +491,28 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
               </div>
             </div>
           </div>
-        </div>
+        </AdminModal>
       )}
 
       {/* Manual Add Enquiry Modal */}
       {showCreate && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-        >
+        <AdminModal onClose={() => setShowCreate(false)} ariaLabel="Log New Enquiry">
           <form
             onSubmit={handleCreateManualEnquiry}
-            className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-xl my-8"
+            className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl modal-enter"
           >
-            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
+            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between shrink-0">
               <h3 className="font-display text-xl font-semibold">Log New Enquiry</h3>
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
+                aria-label="Close modal"
                 className="p-1 text-white/80 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
               {newError && (
                 <div className="p-3 text-xs text-red-800 bg-red-50 border border-red-200">
                   {newError}
@@ -617,7 +612,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
                 />
               </div>
             </div>
-            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex justify-end gap-3">
+            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex justify-end gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
@@ -634,17 +629,13 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
               </button>
             </div>
           </form>
-        </div>
+        </AdminModal>
       )}
 
       {/* Delete Confirmation */}
       {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6">
+        <AdminModal onClose={() => setDeleteTarget(null)} ariaLabel="Delete Enquiry">
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6 shadow-2xl modal-enter">
             <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Enquiry?
             </h3>
@@ -669,7 +660,7 @@ export const AdminEnquiriesTab: React.FC<AdminEnquiriesTabProps> = ({ onToast })
               </button>
             </div>
           </div>
-        </div>
+        </AdminModal>
       )}
     </div>
   );

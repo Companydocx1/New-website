@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Eye, EyeOff, MessageCircle, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
 import { ReviewChannel, ReviewItem } from '../../types';
 import { useAppData } from '../../context/AppDataContext';
+import { AdminModal } from '../../components/AdminModal';
 import { SafeImage } from '../../components/SafeImage';
 import { sanitizeId, slugify } from '../../lib/utils';
 import { AdminImageField } from './AdminImageField';
@@ -236,13 +237,21 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
       </div>
 
       {editing && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
+        <AdminModal
+          onClose={() => setEditing(null)}
+          ariaLabel={
+            isNew
+              ? editing.channel === 'google'
+                ? 'Add Google Review'
+                : 'Add WhatsApp Client Feedback'
+              : `Edit Feedback: ${editing.authorName}`
+          }
         >
-          <form onSubmit={handleSave} className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-xl my-8">
-            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
+          <form
+            onSubmit={handleSave}
+            className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl modal-enter"
+          >
+            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between shrink-0">
               <h3 className="font-display text-xl font-semibold">
                 {isNew
                   ? editing.channel === 'google'
@@ -253,13 +262,14 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
               <button
                 type="button"
                 onClick={() => setEditing(null)}
+                aria-label="Close modal"
                 className="p-1 text-white/80 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -386,7 +396,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
               </label>
             </div>
 
-            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex justify-end gap-3">
+            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex justify-end gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setEditing(null)}
@@ -403,16 +413,12 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
               </button>
             </div>
           </form>
-        </div>
+        </AdminModal>
       )}
 
       {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6">
+        <AdminModal onClose={() => setDeleteTarget(null)} ariaLabel="Delete Feedback">
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6 shadow-2xl modal-enter">
             <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Feedback?
             </h3>
@@ -436,7 +442,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({ onToast }) => 
               </button>
             </div>
           </div>
-        </div>
+        </AdminModal>
       )}
     </div>
   );

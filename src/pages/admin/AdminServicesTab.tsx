@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Eye, EyeOff, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { CategoryId, ServiceFaq, ServiceItem } from '../../types';
 import { useAppData } from '../../context/AppDataContext';
+import { AdminModal } from '../../components/AdminModal';
 import { ASSET_IMAGES, formatINR, sanitizeId, slugify } from '../../lib/utils';
 import { AdminImageField } from './AdminImageField';
 
@@ -398,29 +399,29 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
 
       {/* Edit / Create Modal */}
       {editing && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
+        <AdminModal
+          onClose={() => setEditing(null)}
+          ariaLabel={isNew ? 'Add New Service' : `Edit Service: ${editing.name}`}
         >
           <form
             onSubmit={handleSave}
-            className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-3xl my-6 overflow-hidden modal-enter"
+            className="bg-[var(--surface-card)] border border-[var(--surface-border)] w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl modal-enter"
           >
-            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between">
+            <div className="px-6 py-4 bg-[var(--brand-primary)] text-white flex items-center justify-between shrink-0">
               <h3 className="font-display text-xl font-semibold">
                 {isNew ? 'Add New Service' : `Edit Service: ${editing.name}`}
               </h3>
               <button
                 type="button"
                 onClick={() => setEditing(null)}
+                aria-label="Close modal"
                 className="p-1 text-white/80 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+            <div className="p-6 space-y-5 flex-1 min-h-0 overflow-y-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -704,7 +705,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex items-center justify-end gap-3">
+            <div className="px-6 py-4 bg-[var(--surface-subtle)] border-t border-[var(--surface-border)] flex items-center justify-end gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setEditing(null)}
@@ -721,17 +722,13 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
               </button>
             </div>
           </form>
-        </div>
+        </AdminModal>
       )}
 
       {/* Delete Confirmation */}
       {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6 modal-enter">
+        <AdminModal onClose={() => setDeleteTarget(null)} ariaLabel="Delete Service">
+          <div className="bg-[var(--surface-card)] border border-[var(--surface-border)] max-w-md w-full p-6 shadow-2xl modal-enter">
             <h3 className="font-display text-xl font-semibold text-[var(--brand-primary)] mb-2">
               Delete Service?
             </h3>
@@ -756,7 +753,7 @@ export const AdminServicesTab: React.FC<AdminServicesTabProps> = ({ onToast }) =
               </button>
             </div>
           </div>
-        </div>
+        </AdminModal>
       )}
     </div>
   );
